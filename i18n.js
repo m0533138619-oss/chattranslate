@@ -17,6 +17,10 @@ window.langName = c => (LANGS.find(l => l[0] === c) || [c, c])[1];
 
 window.S = {};
 S.en = {
+  admin:"Admin dashboard", blocked:"Blocked", block:"Block", unblock:"Unblock", blockedMsg:"Your account is blocked. Contact the administrator.",
+  joined:"Joined", lastSeen:"Last seen", msgsWord:"messages", aUsers:"Users", aNewToday:"New today", aActiveToday:"Active today", aActiveWeek:"Active this week",
+  aChats:"Chats", aGroups:"Groups", aMessages:"Messages", aMsgsToday:"Messages today", aVoice:"Voice messages", aImages:"Images",
+  aPerDay:"Messages per day (last 14 days)", aCountries:"Countries", aLangs:"Languages", aUsersList:"Users",
   app:"ChatTranslate", demo:"Demo mode — no server connected, translations are simulated",
   loginTitle:"Welcome", loginSub:"Chat with anyone — each of you writes and reads in your own language",
   email:"Email", sendCode:"Send me a code", code:"Code from the email", verify:"Log in", back:"Back",
@@ -62,10 +66,15 @@ S.en = {
 <h3>My translator</h3><p>A chat with yourself. Choose the language at the top, write or speak, and get the translation. Photos are translated too.</p>
 <h3>Main menu</h3><p>Live camera — point at a sign or menu and see the translation. Translate a document. Message to many — one message, everyone gets it in their language. Saved phrases — work even without internet.</p>
 <h3>Share from other apps</h3><p>In WhatsApp or any app, choose Share → ChatTranslate, and the text opens translated.</p>
+<h3>Admin dashboard (admin only)</h3><p>In the main menu: number of users, activity, messages per day, countries and languages, and a list of all users with email, phone and device. You can block a user and download the list as a CSV file.</p>
 <h3>Settings</h3><p>Back translation — see how the other side will understand you. Culture warning — a warning before sending something that may sound rude. Notifications.</p>`,
 };
 
 S.he = {
+  admin:"לוח מנהל", blocked:"חסום", block:"חסימה", unblock:"ביטול חסימה", blockedMsg:"החשבון שלך חסום. פנה למנהל.",
+  joined:"הצטרף", lastSeen:"נראה לאחרונה", msgsWord:"הודעות", aUsers:"משתמשים", aNewToday:"חדשים היום", aActiveToday:"פעילים היום", aActiveWeek:"פעילים השבוע",
+  aChats:"שיחות", aGroups:"קבוצות", aMessages:"הודעות", aMsgsToday:"הודעות היום", aVoice:"הודעות קוליות", aImages:"תמונות",
+  aPerDay:"הודעות ביום (14 הימים האחרונים)", aCountries:"מדינות", aLangs:"שפות", aUsersList:"רשימת משתמשים",
   app:"ChatTranslate", demo:"מצב הדגמה — אין חיבור לשרת, התרגומים מדומים",
   loginTitle:"ברוך הבא", loginSub:"מדברים עם כל אחד — כל צד כותב וקורא בשפה שלו",
   email:"מייל", sendCode:"שלחו לי קוד", code:"הקוד שהגיע למייל", verify:"כניסה", back:"חזרה",
@@ -111,5 +120,6 @@ S.he = {
 <h3>המתרגם שלי</h3><p>צ'אט עם עצמך. בוחרים למעלה שפה, כותבים או מדברים, ומקבלים את התרגום. גם תמונות מתורגמות.</p>
 <h3>התפריט הראשי</h3><p>מצלמה חיה — מכוונים על שלט או תפריט ורואים תרגום. תרגום מסמך. הודעה להרבה אנשים — הודעה אחת, כל אחד מקבל בשפה שלו. ביטויים שמורים — עובדים גם בלי אינטרנט.</p>
 <h3>שיתוף מאפליקציות אחרות</h3><p>בוואטסאפ או בכל אפליקציה: שיתוף ← ChatTranslate, והטקסט נפתח מתורגם.</p>
+<h3>לוח מנהל (רק למנהל)</h3><p>בתפריט הראשי: מספר משתמשים, פעילות, הודעות ביום, מדינות ושפות, ורשימת כל המשתמשים עם מייל, טלפון ומכשיר. אפשר לחסום משתמש ולהוריד את הרשימה כקובץ CSV.</p>
 <h3>הגדרות</h3><p>בדיקה הפוכה — רואים איך הצד השני יבין אותך. אזהרת תרבות — אזהרה לפני שליחת משהו שעלול להישמע לא מנומס. התראות.</p>`,
 };
