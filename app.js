@@ -114,6 +114,8 @@ function RealBackend() {
     async adminStats() { return ok(await sb.rpc("admin_stats")); },
     async adminUsers() { return ok(await sb.rpc("admin_users")); },
     async setBlocked(id, b) { ok(await sb.rpc("admin_set_blocked", { uid: id, b })); },
+    async getSettings() { const { data } = await sb.from("app_settings").select("*"); return Object.fromEntries((data || []).map(r => [r.key, r.value])); },
+    async setSetting(k, v) { ok(await sb.rpc("admin_set_setting", { k, v: v || "" })); },
     async setAvatar(id, url) { ok(await sb.rpc("admin_set_avatar", { uid: id, url: url || "" })); },
   };
 }
@@ -206,6 +208,7 @@ function DemoBackend() {
       per_day: [{ d: new Date().toISOString().slice(0, 10), n: db.messages.length }] }; },
     async adminUsers() { return Object.values(db.profiles).filter(Boolean).map(p => ({ ...p, country: { he: "IL", th: "TH", ru: "RU" }[p.lang] || "?",
       created_at: new Date().toISOString(), last_seen: new Date().toISOString(), blocked: !!p.blocked, msgs: db.messages.filter(m => m.sender_id === p.id).length, chats: 1 })); },
+    async getSettings() { return ls.get("demo_settings", {}); }, async setSetting(k, v) { const x = ls.get("demo_settings", {}); x[k] = v || null; ls.set("demo_settings", x); },
     async setAvatar(id, url) { const p = db.profiles[id]; if (p) { p.avatar = url || null; save(); } },
     async setBlocked(id, b) { const p = db.profiles[id] || (id === "me" && db.profiles.me); if (p) p.blocked = b; save(); },
   };
@@ -233,6 +236,11 @@ const ICON = {
   mic: '<svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11h-2z"/></svg>',
   clip: '<svg viewBox="0 0 24 24"><path d="M16.5 6v11.5a4 4 0 0 1-8 0V5a2.5 2.5 0 0 1 5 0v10.5a1 1 0 0 1-2 0V6H10v9.5a2.5 2.5 0 0 0 5 0V5a4 4 0 0 0-8 0v12.5a5.5 5.5 0 0 0 11 0V6h-1.5z"/></svg>',
 };
+async function copyText(t) { try { await navigator.clipboard.writeText(t); return; } catch {}
+  const ta = document.createElement("textarea"); ta.value = t; ta.style.cssText = "position:fixed;opacity:0"; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); } catch {} ta.remove(); }
+let APP_LOGO = ls.get("app_logo", null);
+const logoSrc = () => APP_LOGO || "icon-192.png";
+function applyLogo() { document.querySelectorAll('link[rel="icon"],link[rel="apple-touch-icon"]').forEach(l => l.href = logoSrc()); }
 const demoBar = () => DEMO ? `<div class="demo">${esc(T("demo"))}</div>` : "";
 const initial = n => (n || "?").trim().charAt(0).toUpperCase();
 const fmtTime = iso => new Date(iso).toLocaleTimeString(uiLang, { hour: "2-digit", minute: "2-digit" });
@@ -308,7 +316,7 @@ function renderLogin(mode = "in", email = "") {
   $("#app").innerHTML = `${demoBar()}<div class="login">
     <div class="orbs"><span>שלום</span><span>Hello</span><span>สวัสดี</span><span>Привет</span><span>مرحبا</span><span>你好</span><span>Hola</span><span>नमस्ते</span></div>
     <div class="lcard">
-      <img class="logo" src="icon-192.png" alt=""><h1>ChatTranslate</h1><p class="lsub">${esc(T("loginSub"))}</p>
+      <img class="logo" src="${logoSrc()}" alt=""><h1>ChatTranslate</h1><p class="lsub">${esc(T("loginSub"))}</p>
       ${mode !== "reset" ? `<div class="ltabs"><button data-m="in" class="${mode === "in" ? "on" : ""}">${esc(T("signIn"))}</button><button data-m="up" class="${mode === "up" ? "on" : ""}">${esc(T("signUp"))}</button></div>` : `<h3 style="margin:4px 0 8px">${esc(titles.reset)}</h3>`}
       <div class="f"><label>${esc(T("email"))}</label><input class="in" id="em" type="email" inputmode="email" autocomplete="email" dir="ltr" value="${esc(email)}" placeholder="name@gmail.com"></div>
       ${mode !== "reset" ? `<div class="f"><label>${esc(T("password"))}</label><div class="pwrap"><input class="in" id="pw" type="password" autocomplete="${mode === "up" ? "new-password" : "current-password"}" dir="ltr" placeholder="${esc(mode === "up" ? T("pwMin") : "")}"><button type="button" class="pwe" id="pwe">👁</button></div></div>` : ""}
@@ -412,7 +420,7 @@ function renderHome() {
   const unreadOf = k => list.filter(c => (k === "group") === (c.kind === "group")).reduce((n, c) => n + (c.unread || 0), 0);
   $("#app").innerHTML = `${demoBar()}${me.blocked ? `<div class="demo" style="background:#ffd6d6;color:#8a0000">${esc(T("blockedMsg"))}</div>` : ""}
     <header class="hero2">
-      <div class="hrow"><div class="logo2"><img src="icon-192.png" alt=""></div>
+      <div class="hrow"><div class="logo2"><img src="${logoSrc()}" alt=""></div>
         <div class="grow"><div class="hi">${esc(T("hello", { name: me.name }))}</div><div class="brand">ChatTranslate</div></div>
         <button class="pill" id="hl1">🌐 ${esc(langName(me.lang))}</button></div>
       <div class="sbox">${ICON.search}<input id="hq" placeholder="${esc(T("searchChats"))}" value="${esc(st.homeSearch)}"></div>
@@ -670,7 +678,7 @@ function bubble(m) {
   const rx = Object.entries(m.reactions || {}); if (rx.length) { const cnt = {}; rx.forEach(([, e]) => cnt[e] = (cnt[e] || 0) + 1);
     body += `<div class="rxs">${Object.entries(cnt).map(([e, n]) => `<span class="${(m.reactions || {})[me.id] === e ? "mine" : ""}" data-rx="${e}" data-id="${m.id}">${e}${n > 1 ? " " + n : ""}</span>`).join("")}</div>`; }
   const ticks = mine && !self ? `<span class="ticks ${isRead(m) ? "read" : ""}">${isRead(m) ? "✓✓" : "✓"}</span>` : "";
-  return `<div class="b ${mine ? "me" : "them"} ${st.highlight === m.id ? "hl" : ""}" data-mid="${m.id}" id="m-${m.id}">${who}${body}<div class="meta">${fmtTime(m.created_at)} ${ticks}</div></div>`;
+  return `<div class="b ${mine ? "me" : "them"} ${st.highlight === m.id ? "hl" : ""}" data-mid="${m.id}" id="m-${m.id}">${who}${body}<div class="meta">${(main || m.text) ? `<button class="cpy" data-act="copy" data-id="${m.id}" title="${esc(T("copy"))}">📋 ${esc(T("copy"))}</button>` : ""}${fmtTime(m.created_at)} ${ticks}</div></div>`;
 }
 function hl(s) { const t = esc(s); if (!st.search) return t; const q = esc(st.search).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); return t.replace(new RegExp(q, "gi"), x => `<span class="hl-txt">${x}</span>`); }
 function renderMsgs(toBottom) {
@@ -706,7 +714,7 @@ async function msgClick(e) {
       ph.unshift({ id: rid(), a: m.text, al: m.src_lang || me.lang, b: m.sender_id === me.id && !self ? (m.translations?.[tl] || "") : txt, bl: m.sender_id === me.id && !self ? tl : (self ? tl : me.lang) });
       ls.set("phrases", ph.slice(0, 300)); toast(T("starred")); }
     if (k === "pin") pinMsg(cur.pinned_message_id === m.id ? null : m.id);
-    if (k === "copy") { await navigator.clipboard?.writeText(txt).catch(() => {}); toast(T("copied")); }
+    if (k === "copy") { await copyText(txt || m.text || ""); toast(T("copied")); }
     if (k === "reply") { setReply(m); }
     if (k === "fwd") forwardSheet(m);
     if (k === "share") shareMsg(m, txt);
@@ -1220,6 +1228,9 @@ async function renderAdmin() {
       ${u.avatar ? `<button class="btn alt" style="width:auto;margin:0 0 0 4px;padding:8px 10px;font-size:13px" data-avx="${u.id}">${esc(T("removePic"))}</button>` : ""}
       ${u.id !== me.id ? `<button class="btn ${u.blocked ? "green" : "alt"}" style="width:auto;margin:0;padding:8px 12px;font-size:14px" data-blk="${u.id}" data-b="${u.blocked ? 0 : 1}">${esc(u.blocked ? T("unblock") : T("block"))}</button>` : ""}</div>`).join(""); };
   $("#adm").innerHTML = `
+    <div class="applogo"><img src="${logoSrc()}" alt=""><div class="grow"><b>${esc(T("appLogo"))}</b><small>${esc(T("appLogoSub"))}</small></div>
+      <label class="btn grad" style="width:auto;margin:0;padding:9px 14px;cursor:pointer">📷 ${esc(T("changePic"))}<input type="file" accept="image/*" hidden id="lgf"></label>
+      ${APP_LOGO ? `<button class="btn alt" style="width:auto;margin:0;padding:9px 12px" id="lgx">${esc(T("resetLogo"))}</button>` : ""}</div>
     <div class="kpis">${card(s.users, T("aUsers"))}${card(s.users_today, T("aNewToday"))}${card(s.active_today, T("aActiveToday"))}${card(s.active_week, T("aActiveWeek"))}
       ${card(s.chats, T("aChats"))}${card(s.groups, T("aGroups"))}${card(s.messages, T("aMessages"))}${card(s.messages_today, T("aMsgsToday"))}
       ${card(s.voice, T("aVoice"))}${card(s.images, T("aImages"))}${card(s.blocked, T("blocked"))}</div>
@@ -1229,6 +1240,10 @@ async function renderAdmin() {
     <h3 class="ah">${esc(T("aUsersList"))} (${users.length})</h3>
     <div style="display:flex;gap:6px;margin-bottom:8px"><input class="in" id="aq" placeholder="${esc(T("search"))}"><button class="btn alt" style="width:auto;margin:0" id="acsv">CSV</button></div>
     <div id="al">${draw("")}</div>`;
+  $("#lgf").onchange = async e => { const f = e.target.files[0]; if (!f) return; toast(T("loading"));
+    try { const img = await shrinkImage(f, 512); const url = await B.upload(img, "jpg"); await B.setSetting("logo", url);
+      APP_LOGO = url; ls.set("app_logo", url); applyLogo(); toast("✓"); renderAdmin(); } catch (x) { toast(x.message || T("error")); } };
+  $("#lgx") && ($("#lgx").onclick = async () => { try { await B.setSetting("logo", null); APP_LOGO = null; ls.set("app_logo", null); applyLogo(); toast("✓"); renderAdmin(); } catch (x) { toast(x.message || T("error")); } });
   $("#aq").oninput = e => { $("#al").innerHTML = draw(e.target.value); };
   $("#acsv").onclick = () => { const h = ["name", "email", "phone", "lang", "country", "device", "created_at", "last_seen", "msgs", "chats", "blocked"];
     const csv = "\ufeff" + [h.join(","), ...users.map(u => h.map(k => `"${String(u[k] ?? "").replace(/"/g, '""')}"`).join(","))].join("\n");
@@ -1255,6 +1270,8 @@ function rerender() {
   const q = new URLSearchParams(location.search); if (q.get("add")) ls.set("pending_add", q.get("add"));
   if (/type=recovery/.test(location.hash)) ls.set("pw_recovery", true);
   await setUiLang(ls.get("ui_pick", null) || deviceLang());
+  applyLogo(); B.getSettings().then(st0 => { if ((st0.logo || null) !== APP_LOGO) { APP_LOGO = st0.logo || null; ls.set("app_logo", APP_LOGO); applyLogo();
+    document.querySelectorAll(".logo,.logo2 img").forEach(i => i.src = logoSrc()); } }).catch(() => {});
   $("#app").innerHTML = `<div class="center"><div style="text-align:center"><span class="spin"></span></div></div>`;
   try { const u = await B.user(); if (!u) return renderLogin(); await afterLogin(u.email); }
   catch (e) { console.error(e); renderLogin(); }

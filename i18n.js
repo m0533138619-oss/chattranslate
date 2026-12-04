@@ -17,6 +17,7 @@ window.langName = c => (LANGS.find(l => l[0] === c) || [c, c])[1];
 
 window.S = {};
 S.en = {
+  appLogo:"App picture", appLogoSub:"Shown on the login screen and at the top of the app, for everyone", resetLogo:"Back to default",
   signIn:"Log in", signUp:"Sign up", createAccount:"Create account", password:"Password", password2:"Repeat password", pwMin:"At least 6 characters",
   pwMismatch:"The passwords don't match", forgotPw:"Forgot password?", sendReset:"Send me a reset link", resetSent:"We sent you an email with a link to set a new password. Check spam too.",
   badLogin:"Wrong email or password", userExists:"This email is already registered — log in instead", badEmail:"Please enter a valid email", tryLater:"Too many attempts — try again in a few minutes",
@@ -93,12 +94,13 @@ S.en = {
 <h3>My translator</h3><p>A chat with yourself. Choose the language at the top, write or speak, and get the translation. Photos are translated too.</p>
 <h3>Main menu</h3><p>Live camera — point at a sign or menu and see the translation. Translate a document. Message to many — one message, everyone gets it in their language. Saved phrases — work even without internet.</p>
 <h3>Share from other apps</h3><p>In WhatsApp or any app, choose Share → ChatTranslate, and the text opens translated.</p>
-<h3>Admin dashboard (admin only)</h3><p>In the main menu: number of users, activity, messages per day, countries and languages, and a list of all users with email, phone and device. You can block a user, change or remove any user's profile picture (tap their picture in the list), and download the list as a CSV file.</p>
+<h3>Admin dashboard (admin only)</h3><p>In the main menu: number of users, activity, messages per day, countries and languages, and a list of all users with email, phone and device. Under every message there is a 📋 Copy button that copies its (translated) text. At the top of the admin panel: change the app picture (shown to everyone on the login screen and at the top of the app). You can block a user, change or remove any user's profile picture (tap their picture in the list), and download the list as a CSV file.</p>
 <h3>Notifications</h3><p>On the main screen tap "Turn on notifications" and allow. You then get a phone notification for every new message, even when the app is closed, in your language. Also available in Settings. On iPhone, add the app to the home screen first.</p>
 <h3>Settings</h3><p>Back translation — see how the other side will understand you. Culture warning — a warning before sending something that may sound rude. Notifications.</p>`,
 };
 
 S.he = {
+  appLogo:"תמונת האפליקציה", appLogoSub:"מופיעה במסך הכניסה ולמעלה באפליקציה — אצל כולם", resetLogo:"חזרה לברירת מחדל",
   signIn:"כניסה", signUp:"הרשמה", createAccount:"יצירת חשבון", password:"סיסמה", password2:"הסיסמה שוב", pwMin:"לפחות 6 תווים",
   pwMismatch:"הסיסמאות לא זהות", forgotPw:"שכחתי סיסמה", sendReset:"שלחו לי קישור לאיפוס", resetSent:"שלחנו לך מייל עם קישור לבחירת סיסמה חדשה. כדאי לבדוק גם בספאם.",
   badLogin:"המייל או הסיסמה לא נכונים", userExists:"המייל הזה כבר רשום — לחץ על \"כניסה\"", badEmail:"צריך להקליד מייל תקין", tryLater:"יותר מדי ניסיונות — נסה שוב בעוד כמה דקות",
@@ -175,7 +177,7 @@ S.he = {
 <h3>המתרגם שלי</h3><p>צ'אט עם עצמך. בוחרים למעלה שפה, כותבים או מדברים, ומקבלים את התרגום. גם תמונות מתורגמות.</p>
 <h3>התפריט הראשי</h3><p>מצלמה חיה — מכוונים על שלט או תפריט ורואים תרגום. תרגום מסמך. הודעה להרבה אנשים — הודעה אחת, כל אחד מקבל בשפה שלו. ביטויים שמורים — עובדים גם בלי אינטרנט.</p>
 <h3>שיתוף מאפליקציות אחרות</h3><p>בוואטסאפ או בכל אפליקציה: שיתוף ← ChatTranslate, והטקסט נפתח מתורגם.</p>
-<h3>לוח מנהל (רק למנהל)</h3><p>בתפריט הראשי: מספר משתמשים, פעילות, הודעות ביום, מדינות ושפות, ורשימת כל המשתמשים עם מייל, טלפון ומכשיר. אפשר לחסום משתמש, להחליף או להסיר תמונת פרופיל של כל משתמש (לחיצה על התמונה שלו ברשימה), ולהוריד את הרשימה כקובץ CSV.</p>
+<h3>לוח מנהל (רק למנהל)</h3><p>בתפריט הראשי: מספר משתמשים, פעילות, הודעות ביום, מדינות ושפות, ורשימת כל המשתמשים עם מייל, טלפון ומכשיר. מתחת לכל הודעה יש כפתור 📋 העתקה — מעתיק את הטקסט (המתורגם) של ההודעה. למעלה בלוח המנהל: החלפת תמונת האפליקציה (מופיעה אצל כולם במסך הכניסה ולמעלה באפליקציה). אפשר לחסום משתמש, להחליף או להסיר תמונת פרופיל של כל משתמש (לחיצה על התמונה שלו ברשימה), ולהוריד את הרשימה כקובץ CSV.</p>
 <h3>התראות</h3><p>במסך הראשי מופיע כרטיס "הפעלת התראות" — לוחצים "הפעלה" ומאשרים. מאז מגיעה התראה לטלפון על כל הודעה חדשה, גם כשהאפליקציה סגורה, בשפה שלך. אפשר גם מההגדרות. באייפון צריך קודם להוסיף את האפליקציה למסך הבית.</p>
 <h3>הגדרות</h3><p>בדיקה הפוכה — רואים איך הצד השני יבין אותך. אזהרת תרבות — אזהרה לפני שליחת משהו שעלול להישמע לא מנומס. התראות.</p>`,
 };
