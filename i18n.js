@@ -1,0 +1,115 @@
+// ChatTranslate — שפות וטקסטים של הממשק
+window.LANGS = [
+  ["he","עברית"],["en","English"],["ar","العربية"],["ru","Русский"],["th","ไทย"],["zh","中文"],["hi","हिन्दी"],
+  ["es","Español"],["fr","Français"],["de","Deutsch"],["it","Italiano"],["pt","Português"],["uk","Українська"],
+  ["yi","ייִדיש"],["am","አማርኛ"],["ti","ትግርኛ"],["tr","Türkçe"],["fa","فارسی"],["ur","اردو"],["bn","বাংলা"],
+  ["ja","日本語"],["ko","한국어"],["vi","Tiếng Việt"],["id","Bahasa Indonesia"],["ms","Bahasa Melayu"],["tl","Filipino"],
+  ["ne","नेपाली"],["si","සිංහල"],["ta","தமிழ்"],["te","తెలుగు"],["mr","मराठी"],["gu","ગુજરાતી"],["pa","ਪੰਜਾਬੀ"],
+  ["my","မြန်မာ"],["km","ខ្មែរ"],["lo","ລາວ"],["mn","Монгол"],["kk","Қазақ"],["uz","Oʻzbek"],["ka","ქართული"],
+  ["hy","Հայերեն"],["az","Azərbaycan"],["pl","Polski"],["ro","Română"],["hu","Magyar"],["cs","Čeština"],["sk","Slovenčina"],
+  ["bg","Български"],["sr","Српски"],["hr","Hrvatski"],["el","Ελληνικά"],["nl","Nederlands"],["sv","Svenska"],
+  ["no","Norsk"],["da","Dansk"],["fi","Suomi"],["lt","Lietuvių"],["lv","Latviešu"],["et","Eesti"],["sw","Kiswahili"],
+  ["ha","Hausa"],["yo","Yorùbá"],["ig","Igbo"],["so","Soomaali"],["zu","isiZulu"],["af","Afrikaans"],["ps","پښتو"],
+  ["ku","Kurdî"],["sq","Shqip"],["mk","Македонски"],["sl","Slovenščina"],["be","Беларуская"],["ca","Català"],
+];
+window.RTL = ["he","ar","fa","ur","yi","ps"];
+window.langName = c => (LANGS.find(l => l[0] === c) || [c, c])[1];
+
+window.S = {};
+S.en = {
+  app:"ChatTranslate", demo:"Demo mode — no server connected, translations are simulated",
+  loginTitle:"Welcome", loginSub:"Chat with anyone — each of you writes and reads in your own language",
+  email:"Email", sendCode:"Send me a code", code:"Code from the email", verify:"Log in", back:"Back",
+  codeSent:"We sent a code to {email}", linkSent:"We sent an email to {email}. Open it and tap the link to log in. (If the email has a code, you can type it here instead.)", profileTitle:"Your details", name:"Your name", phone:"Phone number",
+  myLang:"My language", save:"Save", continue:"Continue",
+  chats:"Chats", search:"Search", selfChat:"My translator", selfSub:"Write and get it translated",
+  newChat:"New chat", byPhone:"Phone number or email", find:"Find", myQr:"My QR code", scanQr:"Scan QR code",
+  newGroup:"New group", groupName:"Group name", pickPeople:"Choose people", create:"Create",
+  notFound:"{q} is not on ChatTranslate yet. Invite them:", inviteWa:"Invite via WhatsApp", inviteMail:"Invite by email",
+  inviteText:"Let's chat — I write in my language and you read it in yours: {link}",
+  ctxTitle:"What is this chat about?", ctxSub:"One sentence helps the translation be more accurate. Not required.",
+  ctxPh:"e.g. Coordinating work at the building site", skip:"Skip",
+  ctxEx:["Talking with a customer about an order","Coordinating work","Talking with a neighbor","Business with a supplier"],
+  typeMsg:"Message", typing:"typing…", online:"", translating:"Translating…",
+  original:"Original", showOriginal:"Show original", hideOriginal:"Hide original",
+  notUnderstood:"Didn't understand", simpler:"In simple words", listen:"Listen", copy:"Copy", copied:"Copied",
+  star:"Save phrase", starred:"Saved", pin:"Pin", unpin:"Unpin", pinned:"Pinned",
+  backTr:"How they'll understand it", warnTitle:"Wait a moment", sendAnyway:"Send anyway", edit:"Edit",
+  photo:"Photo", photoTr:"Translate a photo", location:"Location", task:"Task", taskPh:"What needs to be done?",
+  done:"Done", notDone:"Not done yet", doneBy:"Done by {name}", openMap:"Open map", trImage:"Translate text in image",
+  noText:"No text found", record:"Hold to record", recording:"Recording… release to send", voice:"Voice message",
+  summary:"Summary", summaryTitle:"Chat summary", chatSettings:"Chat settings", glossary:"Fixed words",
+  glossarySub:"Words that should always be translated the same way (or names that shouldn't be translated)",
+  term:"Word", always:"Always as", add:"Add", faceToFace:"Face to face", f2fSub:"Put the phone between you. Each side presses and speaks.",
+  tapSpeak:"Press and speak", searchIn:"Search in chat", targetLang:"Translate to",
+  liveCam:"Live camera", liveOn:"Translating live", liveOff:"Start", freeze:"Freeze",
+  docs:"Translate a document", docsSub:"PDF, Word, image or text file", pickFile:"Choose file", download:"Download",
+  broadcast:"Message to many", broadcastSub:"Each person gets it in their own language", send:"Send", sentTo:"Sent to {n}",
+  phrases:"Saved phrases", phrasesSub:"Available even without internet", noPhrases:"No saved phrases yet",
+  settings:"Settings", backCheck:"Show how they'll understand my message (back translation)",
+  culture:"Warn me if something may sound rude in the other culture", notify:"Notifications", enable:"Enable",
+  logout:"Log out", help:"Instructions", sharedTitle:"Translation", sendToSelf:"Save in My translator",
+  members:"{n} members", you:"You", error:"Something went wrong. Try again.", noChats:"No chats yet — press + to start",
+  addContact:"Add contact", invite:"Invite", contacts:"Contacts", install:"Install the app",
+  installSub:"Add to home screen for an icon like a regular app", loading:"Loading…",
+  helpHtml:`<h3>What is ChatTranslate?</h3><p>A chat where everyone writes and reads in their own language. You write in your language — the other side sees it in theirs, and the other way around.</p>
+<h3>Getting started</h3><p>Log in with your email: you get an email with a link, tap it, then enter your name, phone number and language.</p>
+<h3>Starting a chat</h3><p>Press <b>+</b>. Enter a phone number or email, or scan the other person's QR code. If they are not registered yet, you can send them an invite by WhatsApp or email. When opening a chat you may write in one sentence what it is about — it makes the translation more accurate.</p>
+<h3>In a chat</h3><p>Tap a message to: see the original, hear it read aloud, press <b>Didn't understand</b> for simpler words, save the phrase, pin it, or copy it. ✓ = sent, ✓✓ blue = read.</p>
+<h3>Attach button (📎)</h3><p>Photo, translate a photo (text in the picture gets translated), location, and task — the other side can mark it as done.</p>
+<h3>Voice messages</h3><p>Hold the microphone and speak. The recording becomes text, is translated, and the other side can listen to it in their language.</p>
+<h3>Chat menu (⋮)</h3><p>Summary of the chat, search in the chat, chat settings (topic and fixed words), and Face to face mode — one phone between two people, each side presses and speaks.</p>
+<h3>My translator</h3><p>A chat with yourself. Choose the language at the top, write or speak, and get the translation. Photos are translated too.</p>
+<h3>Main menu</h3><p>Live camera — point at a sign or menu and see the translation. Translate a document. Message to many — one message, everyone gets it in their language. Saved phrases — work even without internet.</p>
+<h3>Share from other apps</h3><p>In WhatsApp or any app, choose Share → ChatTranslate, and the text opens translated.</p>
+<h3>Settings</h3><p>Back translation — see how the other side will understand you. Culture warning — a warning before sending something that may sound rude. Notifications.</p>`,
+};
+
+S.he = {
+  app:"ChatTranslate", demo:"מצב הדגמה — אין חיבור לשרת, התרגומים מדומים",
+  loginTitle:"ברוך הבא", loginSub:"מדברים עם כל אחד — כל צד כותב וקורא בשפה שלו",
+  email:"מייל", sendCode:"שלחו לי קוד", code:"הקוד שהגיע למייל", verify:"כניסה", back:"חזרה",
+  codeSent:"שלחנו קוד אל {email}", linkSent:"שלחנו מייל אל {email}. תפתח אותו ותלחץ על הקישור כדי להיכנס. (אם יש במייל קוד — אפשר להקליד אותו כאן.)", profileTitle:"הפרטים שלך", name:"השם שלך", phone:"מספר טלפון",
+  myLang:"השפה שלי", save:"שמירה", continue:"המשך",
+  chats:"שיחות", search:"חיפוש", selfChat:"המתרגם שלי", selfSub:"כותבים ומקבלים תרגום",
+  newChat:"שיחה חדשה", byPhone:"מספר טלפון או מייל", find:"חיפוש", myQr:"הקוד שלי (QR)", scanQr:"סריקת קוד QR",
+  newGroup:"קבוצה חדשה", groupName:"שם הקבוצה", pickPeople:"בחירת אנשים", create:"יצירה",
+  notFound:"{q} עדיין לא רשום ל-ChatTranslate. אפשר להזמין:", inviteWa:"הזמנה בוואטסאפ", inviteMail:"הזמנה במייל",
+  inviteText:"בוא נדבר — אני כותב בשפה שלי ואתה קורא בשפה שלך: {link}",
+  ctxTitle:"על מה השיחה הזאת?", ctxSub:"משפט אחד עוזר לתרגום להיות מדויק יותר. לא חובה.",
+  ctxPh:"לדוגמה: תיאום עבודה באתר הבנייה", skip:"דלג",
+  ctxEx:["שיחה עם לקוח על הזמנה","תיאום עבודה","שיחה עם שכן","עסקים עם ספק"],
+  typeMsg:"הודעה", typing:"מקליד…", online:"", translating:"מתרגם…",
+  original:"מקור", showOriginal:"הצג מקור", hideOriginal:"הסתר מקור",
+  notUnderstood:"לא הבנתי", simpler:"במילים פשוטות", listen:"השמע", copy:"העתק", copied:"הועתק",
+  star:"שמור ביטוי", starred:"נשמר", pin:"הצמד", unpin:"בטל הצמדה", pinned:"הודעה מוצמדת",
+  backTr:"ככה הצד השני יבין", warnTitle:"רגע לפני ששולחים", sendAnyway:"שלח בכל זאת", edit:"עריכה",
+  photo:"תמונה", photoTr:"תרגום מתמונה", location:"מיקום", task:"משימה", taskPh:"מה צריך לעשות?",
+  done:"בוצע", notDone:"עוד לא בוצע", doneBy:"בוצע ע\"י {name}", openMap:"פתח מפה", trImage:"תרגם את הטקסט שבתמונה",
+  noText:"לא נמצא טקסט", record:"החזק כדי להקליט", recording:"מקליט… שחרר כדי לשלוח", voice:"הודעה קולית",
+  summary:"סיכום", summaryTitle:"סיכום השיחה", chatSettings:"הגדרות שיחה", glossary:"מילים קבועות",
+  glossarySub:"מילים שיתורגמו תמיד אותו דבר (או שמות שלא יתורגמו)",
+  term:"מילה", always:"תמיד כ־", add:"הוסף", faceToFace:"פנים מול פנים", f2fSub:"שים את הטלפון ביניכם. כל צד לוחץ ומדבר.",
+  tapSpeak:"לחץ ודבר", searchIn:"חיפוש בשיחה", targetLang:"תרגם ל־",
+  liveCam:"מצלמה חיה", liveOn:"מתרגם בזמן אמת", liveOff:"התחל", freeze:"עצור",
+  docs:"תרגום מסמך", docsSub:"PDF, וורד, תמונה או קובץ טקסט", pickFile:"בחירת קובץ", download:"הורדה",
+  broadcast:"הודעה להרבה אנשים", broadcastSub:"כל אחד מקבל בשפה שלו", send:"שליחה", sentTo:"נשלח ל־{n}",
+  phrases:"ביטויים שמורים", phrasesSub:"זמינים גם בלי אינטרנט", noPhrases:"עדיין אין ביטויים שמורים",
+  settings:"הגדרות", backCheck:"להראות לי איך הצד השני יבין את ההודעה (בדיקה הפוכה)",
+  culture:"להזהיר אותי אם משהו עלול להישמע לא מנומס בתרבות של הצד השני", notify:"התראות", enable:"הפעלה",
+  logout:"יציאה", help:"הוראות", sharedTitle:"תרגום", sendToSelf:"שמור במתרגם שלי",
+  members:"{n} משתתפים", you:"אתה", error:"משהו השתבש. נסה שוב.", noChats:"עדיין אין שיחות — לחץ + כדי להתחיל",
+  addContact:"הוספת איש קשר", invite:"הזמנה", contacts:"אנשי קשר", install:"התקנת האפליקציה",
+  installSub:"הוספה למסך הבית — אייקון כמו אפליקציה רגילה", loading:"טוען…",
+  helpHtml:`<h3>מה זה ChatTranslate?</h3><p>צ'אט שבו כל אחד כותב וקורא בשפה שלו. אתה כותב בשפה שלך — הצד השני רואה בשפה שלו, וגם להפך.</p>
+<h3>התחלה</h3><p>נכנסים עם מייל: נשלח אליך מייל עם קישור, לוחצים עליו, ואז ממלאים שם, מספר טלפון ושפה.</p>
+<h3>פתיחת שיחה</h3><p>לוחצים <b>+</b>. מקלידים מספר טלפון או מייל, או סורקים את קוד ה-QR של הצד השני. אם הוא עוד לא רשום — אפשר לשלוח לו הזמנה בוואטסאפ או במייל. בפתיחת שיחה אפשר לכתוב במשפט על מה היא — זה משפר את התרגום.</p>
+<h3>בתוך שיחה</h3><p>לחיצה על הודעה: הצגת המקור, השמעה בקול, <b>לא הבנתי</b> — הסבר במילים פשוטות, שמירת ביטוי, הצמדה והעתקה. ✓ = נשלח, ✓✓ כחול = נקרא.</p>
+<h3>כפתור הצירוף (📎)</h3><p>תמונה, תרגום מתמונה (הטקסט שבתמונה מתורגם), מיקום, ומשימה — הצד השני יכול לסמן שבוצעה.</p>
+<h3>הודעות קוליות</h3><p>מחזיקים את המיקרופון ומדברים. ההקלטה הופכת לטקסט, מתורגמת, והצד השני יכול לשמוע אותה בשפה שלו.</p>
+<h3>תפריט השיחה (⋮)</h3><p>סיכום השיחה, חיפוש בשיחה, הגדרות שיחה (על מה השיחה ומילים קבועות), ומצב פנים מול פנים — טלפון אחד בין שני אנשים, כל צד לוחץ ומדבר.</p>
+<h3>המתרגם שלי</h3><p>צ'אט עם עצמך. בוחרים למעלה שפה, כותבים או מדברים, ומקבלים את התרגום. גם תמונות מתורגמות.</p>
+<h3>התפריט הראשי</h3><p>מצלמה חיה — מכוונים על שלט או תפריט ורואים תרגום. תרגום מסמך. הודעה להרבה אנשים — הודעה אחת, כל אחד מקבל בשפה שלו. ביטויים שמורים — עובדים גם בלי אינטרנט.</p>
+<h3>שיתוף מאפליקציות אחרות</h3><p>בוואטסאפ או בכל אפליקציה: שיתוף ← ChatTranslate, והטקסט נפתח מתורגם.</p>
+<h3>הגדרות</h3><p>בדיקה הפוכה — רואים איך הצד השני יבין אותך. אזהרת תרבות — אזהרה לפני שליחת משהו שעלול להישמע לא מנומס. התראות.</p>`,
+};
