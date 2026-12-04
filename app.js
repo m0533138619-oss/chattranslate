@@ -354,6 +354,7 @@ async function startApp() {
   B.presence(set => { st.online = set; if (view === "chat") renderHeaderSub(); if (view === "home") document.querySelectorAll("[data-c]").forEach(r => { const c = chats.find(x => x.id === r.dataset.c);
     r.querySelector(".av")?.classList.toggle("on", !!(c && c.kind === "direct" && set.has(others(c)[0]?.user_id))); }); });
   setInterval(() => { if (!document.hidden) B.touch({}).catch(() => {}); }, 60000);
+  subscribePush(true);
   document.addEventListener("visibilitychange", () => B.touch({}).catch(() => {}));
   me.isAdmin = await B.isAdmin().catch(() => false);
   await loadChats();
@@ -392,6 +393,8 @@ function renderHome() {
       <div class="seg">${[["direct", "💬 " + T("tabChats")], ["group", "👥 " + T("groupsTab")]].map(([k, l]) => `<button data-seg="${k}" class="${seg === k ? "on" : ""}">${esc(l)}${unreadOf(k) ? ` <b>${unreadOf(k)}</b>` : ""}</button>`).join("")}</div>
     </header>
     <div class="scroll list" id="hl">
+      ${!DEMO && pushSupported() && Notification.permission === "default" && !ls.get("pushDismiss", false) ? `<div class="pushcard"><span class="pi">🔔</span><div class="grow"><b>${esc(T("pushTitle"))}</b><small>${esc(T("pushSub"))}</small></div>
+        <button class="btn grad" id="pon" style="width:auto;margin:0;padding:9px 14px">${esc(T("enable"))}</button><button id="pdx" class="pdx">✕</button></div>` : ""}
       ${shown.map((c, i) => `<div class="row card" data-c="${c.id}" style="animation-delay:${Math.min(i, 12) * 35}ms">
         ${avHtml(c, "av" + (c.kind === "direct" && st.online.has(others(c)[0]?.user_id) ? " on" : ""))}<div class="grow">
         <div class="t1"><span class="nm">${esc(chatTitle(c))}</span><small>${c.my_pinned ? "📌 " : ""}${c.last ? (fmtDay(c.last.created_at) === T("today") ? fmtTime(c.last.created_at) : fmtDay(c.last.created_at)) : ""}</small></div>
@@ -403,6 +406,7 @@ function renderHome() {
     </div><button class="fab" id="fab" aria-label="${esc(T("newChat"))}">＋</button>${bottomNav("chats")}`;
   bindNav();
   $("#hl1").onclick = langSheet;
+  $("#pon") && ($("#pon").onclick = enablePush); $("#pdx") && ($("#pdx").onclick = () => { ls.set("pushDismiss", true); rerender(); });
   document.querySelector(".seg").onclick = e => { const b = e.target.closest("[data-seg]"); if (b) { st.seg = b.dataset.seg; rerender(); } };
   $("#fab").onclick = () => seg === "group" ? newGroupSheet() : newChatSheet(); $("#e1") && ($("#e1").onclick = newChatSheet); $("#e2") && ($("#e2").onclick = newGroupSheet);
   let lp = null; const hlEl = $("#hl");
@@ -1000,7 +1004,7 @@ function renderSettings() {
     <button class="btn" id="sv">${esc(T("save"))}</button>
     <label class="chk"><input type="checkbox" id="pb" ${prefs.back ? "checked" : ""}><span>${esc(T("backCheck"))}</span></label>
     <label class="chk"><input type="checkbox" id="pc" ${prefs.culture ? "checked" : ""}><span>${esc(T("culture"))}</span></label>
-    <div class="chk"><span class="grow">🔔 ${esc(T("notify"))}</span><button class="btn alt" style="width:auto;margin:0" id="nt">${esc(T("enable"))}</button></div>
+    <div class="chk"><span class="grow">🔔 ${esc(T("notify"))}<br><small style="color:var(--mut)">${esc(!pushSupported() ? T("pushUnsupported") : Notification.permission === "granted" ? T("pushOn") : Notification.permission === "denied" ? T("pushDenied") : T("pushSub"))}</small></span><button class="btn alt" style="width:auto;margin:0" id="nt">${esc(window.Notification?.permission === "granted" ? T("pushTest") : T("enable"))}</button></div>
     ${installEvt ? `<div class="chk"><span class="grow">📲 ${esc(T("install"))}<br><small style="color:var(--mut)">${esc(T("installSub"))}</small></span><button class="btn alt" style="width:auto;margin:0" id="ins">${esc(T("install"))}</button></div>` : ""}
     <button class="btn alt" id="hp">❓ ${esc(T("help"))}</button>
     <button class="btn alt" id="lo" style="color:#c62828">${esc(T("logout"))}</button>
@@ -1018,16 +1022,26 @@ function renderSettings() {
   $("#hp").onclick = () => nav("help");
   $("#lo").onclick = async () => { await B.signOut(); location.reload(); };
 }
+const pushSupported = () => "Notification" in window && "serviceWorker" in navigator && "PushManager" in window;
+async function subscribePush(silent) {
+  if (DEMO || !pushSupported() || Notification.permission !== "granted") return false;
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      const r = await fetch(CFG.SUPABASE_URL + "/functions/v1/push"); const { publicKey } = await r.json();
+      const key = Uint8Array.from(atob(publicKey.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((publicKey.length + 3) % 4)), c => c.charCodeAt(0));
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    }
+    await B.savePush(sub.toJSON()); return true;
+  } catch (e) { console.error(e); if (!silent) toast(T("pushError")); return false; }
+}
 async function enablePush() {
-  if (!("Notification" in window)) return toast(T("error"));
-  const p = await Notification.requestPermission(); if (p !== "granted") return;
-  try { const reg = await navigator.serviceWorker.ready;
-    if (CFG.VAPID_PUBLIC_KEY && reg.pushManager) {
-      const key = Uint8Array.from(atob(CFG.VAPID_PUBLIC_KEY.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((CFG.VAPID_PUBLIC_KEY.length + 3) % 4)), c => c.charCodeAt(0));
-      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
-      await B.savePush(sub.toJSON()); }
-    toast("🔔 ✓");
-  } catch (e) { console.error(e); toast("🔔 ✓"); }
+  if (!pushSupported()) return toast(T("pushUnsupported"));
+  const p = await Notification.requestPermission();
+  if (p !== "granted") { toast(T("pushDenied")); rerender(); return; }
+  if (await subscribePush(false)) toast("🔔 " + T("pushOn"));
+  rerender();
 }
 function renderHelp() { $("#app").innerHTML = topBar(T("help")) + `<div class="scroll help" style="padding:6px 16px 30px;background:#fff">${UI.helpHtml || S.en.helpHtml}</div>`; bindBack(); }
 

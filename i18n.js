@@ -17,6 +17,7 @@ window.langName = c => (LANGS.find(l => l[0] === c) || [c, c])[1];
 
 window.S = {};
 S.en = {
+  pushTitle:"Turn on notifications", pushSub:"Get a notification on your phone for every new message, even when the app is closed", pushOn:"Notifications are on", pushDenied:"Notifications are blocked — allow them in the browser/phone settings", pushUnsupported:"This browser doesn't support notifications. On iPhone: add the app to the home screen first.", pushError:"Couldn't turn on notifications", pushTest:"Refresh",
   changePic:"Change picture", removePic:"Remove picture",
   online:"Online", lastSeenAt:"Last seen {t}", groupsTab:"Groups", noGroups:"No groups yet",
   today:"Today", yesterday:"Yesterday", fileFromFolders:"File from folders", file:"File", tooBig:"File is too big (max 50MB)", reply:"Reply", forward:"Forward", share:"Share",
@@ -89,10 +90,12 @@ S.en = {
 <h3>Main menu</h3><p>Live camera — point at a sign or menu and see the translation. Translate a document. Message to many — one message, everyone gets it in their language. Saved phrases — work even without internet.</p>
 <h3>Share from other apps</h3><p>In WhatsApp or any app, choose Share → ChatTranslate, and the text opens translated.</p>
 <h3>Admin dashboard (admin only)</h3><p>In the main menu: number of users, activity, messages per day, countries and languages, and a list of all users with email, phone and device. You can block a user, change or remove any user's profile picture (tap their picture in the list), and download the list as a CSV file.</p>
+<h3>Notifications</h3><p>On the main screen tap "Turn on notifications" and allow. You then get a phone notification for every new message, even when the app is closed, in your language. Also available in Settings. On iPhone, add the app to the home screen first.</p>
 <h3>Settings</h3><p>Back translation — see how the other side will understand you. Culture warning — a warning before sending something that may sound rude. Notifications.</p>`,
 };
 
 S.he = {
+  pushTitle:"הפעלת התראות", pushSub:"התראה בטלפון על כל הודעה חדשה — גם כשהאפליקציה סגורה", pushOn:"ההתראות פעילות", pushDenied:"ההתראות חסומות — צריך לאשר אותן בהגדרות הדפדפן/הטלפון", pushUnsupported:"הדפדפן הזה לא תומך בהתראות. באייפון: קודם מוסיפים את האפליקציה למסך הבית.", pushError:"לא הצלחתי להפעיל התראות", pushTest:"רענון",
   changePic:"שינוי תמונה", removePic:"הסר תמונה",
   online:"מחובר", lastSeenAt:"נראה לאחרונה {t}", groupsTab:"קבוצות", noGroups:"עדיין אין קבוצות",
   today:"היום", yesterday:"אתמול", fileFromFolders:"קובץ מהתיקיות", file:"קובץ", tooBig:"הקובץ גדול מדי (עד 50MB)", reply:"השב", forward:"העבר", share:"שתף",
@@ -165,5 +168,6 @@ S.he = {
 <h3>התפריט הראשי</h3><p>מצלמה חיה — מכוונים על שלט או תפריט ורואים תרגום. תרגום מסמך. הודעה להרבה אנשים — הודעה אחת, כל אחד מקבל בשפה שלו. ביטויים שמורים — עובדים גם בלי אינטרנט.</p>
 <h3>שיתוף מאפליקציות אחרות</h3><p>בוואטסאפ או בכל אפליקציה: שיתוף ← ChatTranslate, והטקסט נפתח מתורגם.</p>
 <h3>לוח מנהל (רק למנהל)</h3><p>בתפריט הראשי: מספר משתמשים, פעילות, הודעות ביום, מדינות ושפות, ורשימת כל המשתמשים עם מייל, טלפון ומכשיר. אפשר לחסום משתמש, להחליף או להסיר תמונת פרופיל של כל משתמש (לחיצה על התמונה שלו ברשימה), ולהוריד את הרשימה כקובץ CSV.</p>
+<h3>התראות</h3><p>במסך הראשי מופיע כרטיס "הפעלת התראות" — לוחצים "הפעלה" ומאשרים. מאז מגיעה התראה לטלפון על כל הודעה חדשה, גם כשהאפליקציה סגורה, בשפה שלך. אפשר גם מההגדרות. באייפון צריך קודם להוסיף את האפליקציה למסך הבית.</p>
 <h3>הגדרות</h3><p>בדיקה הפוכה — רואים איך הצד השני יבין אותך. אזהרת תרבות — אזהרה לפני שליחת משהו שעלול להישמע לא מנומס. התראות.</p>`,
 };
