@@ -17,6 +17,13 @@ window.langName = c => (LANGS.find(l => l[0] === c) || [c, c])[1];
 
 window.S = {};
 S.en = {
+  trFailed:"Translation failed", retry:"Try again", contactName:"Contact name", contactNamePh:"How do you want to save them?", saveAndChat:"Save & start chat",
+  notJoined:"not on ChatTranslate yet", inviteSms:"Invite by SMS", langSub:"Everything — the app and all your chats — will switch to this language",
+  cancel:"Cancel", micError:"Can't use the microphone. Allow microphone access in the browser.", tooShort:"Too short — tap the mic, speak, then tap send",
+  transcribing:"Transcribing and translating…", txFailed:"Couldn't transcribe", camHint:"Point at text and press 📸 or ▶", snap:"Translate", camError:"Can't open the camera. Allow camera access in the browser.",
+  reading:"Reading the text…", tabChats:"Chats", tabTools:"Tools", hello:"Hi {name} 👋", searchChats:"Search chats and messages", newMsgs:"new",
+  noMsgs:"No messages yet", emptyTitle:"Talk to the whole world", liveCamSub:"Point at a sign or menu", myQrSub:"Let others add you fast", helpSub:"How everything works",
+  adminSub:"Users, activity, statistics", toolsSub:"Everything you can do with ChatTranslate",
   admin:"Admin dashboard", blocked:"Blocked", block:"Block", unblock:"Unblock", blockedMsg:"Your account is blocked. Contact the administrator.",
   joined:"Joined", lastSeen:"Last seen", msgsWord:"messages", aUsers:"Users", aNewToday:"New today", aActiveToday:"Active today", aActiveWeek:"Active this week",
   aChats:"Chats", aGroups:"Groups", aMessages:"Messages", aMsgsToday:"Messages today", aVoice:"Voice messages", aImages:"Images",
@@ -41,7 +48,7 @@ S.en = {
   backTr:"How they'll understand it", warnTitle:"Wait a moment", sendAnyway:"Send anyway", edit:"Edit",
   photo:"Photo", photoTr:"Translate a photo", location:"Location", task:"Task", taskPh:"What needs to be done?",
   done:"Done", notDone:"Not done yet", doneBy:"Done by {name}", openMap:"Open map", trImage:"Translate text in image",
-  noText:"No text found", record:"Hold to record", recording:"Recording… release to send", voice:"Voice message",
+  noText:"No text found", record:"Hold to record", recording:"Recording…", voice:"Voice message",
   summary:"Summary", summaryTitle:"Chat summary", chatSettings:"Chat settings", glossary:"Fixed words",
   glossarySub:"Words that should always be translated the same way (or names that shouldn't be translated)",
   term:"Word", always:"Always as", add:"Add", faceToFace:"Face to face", f2fSub:"Put the phone between you. Each side presses and speaks.",
@@ -58,10 +65,12 @@ S.en = {
   installSub:"Add to home screen for an icon like a regular app", loading:"Loading…",
   helpHtml:`<h3>What is ChatTranslate?</h3><p>A chat where everyone writes and reads in their own language. You write in your language — the other side sees it in theirs, and the other way around.</p>
 <h3>Getting started</h3><p>Log in with your email: you get an email with a link, tap it, then enter your name, phone number and language.</p>
-<h3>Starting a chat</h3><p>Press <b>+</b>. Enter a phone number or email, or scan the other person's QR code. If they are not registered yet, you can send them an invite by WhatsApp or email. When opening a chat you may write in one sentence what it is about — it makes the translation more accurate.</p>
+<h3>Starting a chat</h3><p>Press <b>+</b>, type a name for the contact (how you want to remember them) and a phone number, or scan the other person's QR code. If they are not registered yet, you can send them an invite by WhatsApp or email. When opening a chat you may write in one sentence what it is about — it makes the translation more accurate.</p>
 <h3>In a chat</h3><p>Tap a message to: see the original, hear it read aloud, press <b>Didn't understand</b> for simpler words, save the phrase, pin it, or copy it. ✓ = sent, ✓✓ blue = read.</p>
+<h3>Photos</h3><p>Tap a photo to open it full screen. Zoom with two fingers or a double tap, and download it.</p>
+<h3>Changing language</h3><p>The 🌐 button at the top. After switching, the whole app and all chats — including history and recordings — show in the new language.</p>
 <h3>Attach button (📎)</h3><p>Photo, translate a photo (text in the picture gets translated), location, and task — the other side can mark it as done.</p>
-<h3>Voice messages</h3><p>Hold the microphone and speak. The recording becomes text, is translated, and the other side can listen to it in their language.</p>
+<h3>Voice messages</h3><p>Tap the microphone, speak, then tap send (or ✕ to cancel). The recording becomes text, is translated, and the other side can listen to it in their language.</p>
 <h3>Chat menu (⋮)</h3><p>Summary of the chat, search in the chat, chat settings (topic and fixed words), and Face to face mode — one phone between two people, each side presses and speaks.</p>
 <h3>My translator</h3><p>A chat with yourself. Choose the language at the top, write or speak, and get the translation. Photos are translated too.</p>
 <h3>Main menu</h3><p>Live camera — point at a sign or menu and see the translation. Translate a document. Message to many — one message, everyone gets it in their language. Saved phrases — work even without internet.</p>
@@ -71,6 +80,13 @@ S.en = {
 };
 
 S.he = {
+  trFailed:"התרגום נכשל", retry:"נסה שוב", contactName:"שם איש הקשר", contactNamePh:"איך לשמור אותו אצלך?", saveAndChat:"שמור והתחל שיחה",
+  notJoined:"עוד לא ב-ChatTranslate", inviteSms:"הזמנה ב-SMS", langSub:"הכול — האפליקציה וכל השיחות שלך — יעבור לשפה הזאת",
+  cancel:"ביטול", micError:"אין גישה למיקרופון. צריך לאשר גישה למיקרופון בדפדפן.", tooShort:"קצר מדי — לחץ על המיקרופון, דבר, ואז לחץ שליחה",
+  transcribing:"מתמלל ומתרגם…", txFailed:"התמלול נכשל", camHint:"כוון על טקסט ולחץ 📸 או ▶", snap:"תרגם", camError:"אין גישה למצלמה. צריך לאשר גישה למצלמה בדפדפן.",
+  reading:"קורא את הטקסט…", tabChats:"שיחות", tabTools:"כלים", hello:"שלום {name} 👋", searchChats:"חיפוש בשיחות ובהודעות", newMsgs:"חדשות",
+  noMsgs:"עדיין אין הודעות", emptyTitle:"מדברים עם כל העולם", liveCamSub:"מכוונים על שלט או תפריט", myQrSub:"כדי שיוסיפו אותך מהר", helpSub:"איך הכול עובד",
+  adminSub:"משתמשים, פעילות, נתונים", toolsSub:"כל מה שאפשר לעשות עם ChatTranslate",
   admin:"לוח מנהל", blocked:"חסום", block:"חסימה", unblock:"ביטול חסימה", blockedMsg:"החשבון שלך חסום. פנה למנהל.",
   joined:"הצטרף", lastSeen:"נראה לאחרונה", msgsWord:"הודעות", aUsers:"משתמשים", aNewToday:"חדשים היום", aActiveToday:"פעילים היום", aActiveWeek:"פעילים השבוע",
   aChats:"שיחות", aGroups:"קבוצות", aMessages:"הודעות", aMsgsToday:"הודעות היום", aVoice:"הודעות קוליות", aImages:"תמונות",
@@ -95,7 +111,7 @@ S.he = {
   backTr:"ככה הצד השני יבין", warnTitle:"רגע לפני ששולחים", sendAnyway:"שלח בכל זאת", edit:"עריכה",
   photo:"תמונה", photoTr:"תרגום מתמונה", location:"מיקום", task:"משימה", taskPh:"מה צריך לעשות?",
   done:"בוצע", notDone:"עוד לא בוצע", doneBy:"בוצע ע\"י {name}", openMap:"פתח מפה", trImage:"תרגם את הטקסט שבתמונה",
-  noText:"לא נמצא טקסט", record:"החזק כדי להקליט", recording:"מקליט… שחרר כדי לשלוח", voice:"הודעה קולית",
+  noText:"לא נמצא טקסט", record:"החזק כדי להקליט", recording:"מקליט…", voice:"הודעה קולית",
   summary:"סיכום", summaryTitle:"סיכום השיחה", chatSettings:"הגדרות שיחה", glossary:"מילים קבועות",
   glossarySub:"מילים שיתורגמו תמיד אותו דבר (או שמות שלא יתורגמו)",
   term:"מילה", always:"תמיד כ־", add:"הוסף", faceToFace:"פנים מול פנים", f2fSub:"שים את הטלפון ביניכם. כל צד לוחץ ומדבר.",
@@ -112,10 +128,12 @@ S.he = {
   installSub:"הוספה למסך הבית — אייקון כמו אפליקציה רגילה", loading:"טוען…",
   helpHtml:`<h3>מה זה ChatTranslate?</h3><p>צ'אט שבו כל אחד כותב וקורא בשפה שלו. אתה כותב בשפה שלך — הצד השני רואה בשפה שלו, וגם להפך.</p>
 <h3>התחלה</h3><p>נכנסים עם מייל: נשלח אליך מייל עם קישור, לוחצים עליו, ואז ממלאים שם, מספר טלפון ושפה.</p>
-<h3>פתיחת שיחה</h3><p>לוחצים <b>+</b>. מקלידים מספר טלפון או מייל, או סורקים את קוד ה-QR של הצד השני. אם הוא עוד לא רשום — אפשר לשלוח לו הזמנה בוואטסאפ או במייל. בפתיחת שיחה אפשר לכתוב במשפט על מה היא — זה משפר את התרגום.</p>
+<h3>פתיחת שיחה</h3><p>לוחצים <b>+</b>, כותבים שם לאיש הקשר (איך שאתה רוצה לזכור אותו) ומספר טלפון, או סורקים את קוד ה-QR של הצד השני. אם הוא עוד לא רשום — אפשר לשלוח לו הזמנה בוואטסאפ או במייל. בפתיחת שיחה אפשר לכתוב במשפט על מה היא — זה משפר את התרגום.</p>
 <h3>בתוך שיחה</h3><p>לחיצה על הודעה: הצגת המקור, השמעה בקול, <b>לא הבנתי</b> — הסבר במילים פשוטות, שמירת ביטוי, הצמדה והעתקה. ✓ = נשלח, ✓✓ כחול = נקרא.</p>
+<h3>תמונות</h3><p>לחיצה על תמונה פותחת אותה על כל המסך. אפשר להגדיל עם שתי אצבעות או לחיצה כפולה, ולהוריד.</p>
+<h3>החלפת שפה</h3><p>כפתור 🌐 למעלה. אחרי ההחלפה כל האפליקציה וכל השיחות — כולל ההיסטוריה וההקלטות — מוצגות בשפה החדשה.</p>
 <h3>כפתור הצירוף (📎)</h3><p>תמונה, תרגום מתמונה (הטקסט שבתמונה מתורגם), מיקום, ומשימה — הצד השני יכול לסמן שבוצעה.</p>
-<h3>הודעות קוליות</h3><p>מחזיקים את המיקרופון ומדברים. ההקלטה הופכת לטקסט, מתורגמת, והצד השני יכול לשמוע אותה בשפה שלו.</p>
+<h3>הודעות קוליות</h3><p>לוחצים על המיקרופון, מדברים, ולוחצים שליחה (או ✕ לביטול). ההקלטה הופכת לטקסט, מתורגמת, והצד השני יכול לשמוע אותה בשפה שלו.</p>
 <h3>תפריט השיחה (⋮)</h3><p>סיכום השיחה, חיפוש בשיחה, הגדרות שיחה (על מה השיחה ומילים קבועות), ומצב פנים מול פנים — טלפון אחד בין שני אנשים, כל צד לוחץ ומדבר.</p>
 <h3>המתרגם שלי</h3><p>צ'אט עם עצמך. בוחרים למעלה שפה, כותבים או מדברים, ומקבלים את התרגום. גם תמונות מתורגמות.</p>
 <h3>התפריט הראשי</h3><p>מצלמה חיה — מכוונים על שלט או תפריט ורואים תרגום. תרגום מסמך. הודעה להרבה אנשים — הודעה אחת, כל אחד מקבל בשפה שלו. ביטויים שמורים — עובדים גם בלי אינטרנט.</p>

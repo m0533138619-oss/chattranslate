@@ -84,14 +84,24 @@ function RealBackend() {
     leaveTyping() { if (typingCh) sb.removeChannel(typingCh); typingCh = null; },
     sendTyping() { typingCh?.send({ type: "broadcast", event: "t", payload: { u: uid } }); },
     async ai(action, body) {
-      const { data, error } = await sb.functions.invoke("ai", { body: { action, ...body } });
+      const call = sb.functions.invoke("ai", { body: { action, ...body } });
+      const to = new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ["ocr", "voice", "doc"].includes(action) ? 60000 : 35000));
+      const { data, error } = await Promise.race([call, to]);
       if (error) throw error; if (data?.error) throw new Error(data.error); return data;
     },
+    async listContacts() { return ok(await sb.from("contacts").select("*").eq("owner", uid).order("name")); },
+    async saveContact(c) { return ok(await sb.from("contacts").upsert({ ...c, owner: uid }).select().single()); },
+    async deleteContact(phone) { ok(await sb.from("contacts").delete().eq("owner", uid).eq("phone", phone)); },
     async searchAll(q, lang) {
       const s = q.replace(/[%,()*]/g, " ");
       return ok(await sb.from("messages").select("*").or(`text.ilike.*${s}*,translations->>${lang}.ilike.*${s}*`).order("created_at", { ascending: false }).limit(40));
     },
     async savePush(sub) { ok(await sb.from("push_subs").upsert({ user_id: uid, endpoint: sub.endpoint, sub })); },
+    async touch(info) { await sb.from("profiles").update({ ...info, last_seen: new Date().toISOString() }).eq("id", uid); },
+    async isAdmin() { const { data } = await sb.rpc("is_admin"); return !!data; },
+    async adminStats() { return ok(await sb.rpc("admin_stats")); },
+    async adminUsers() { return ok(await sb.rpc("admin_users")); },
+    async setBlocked(id, b) { ok(await sb.rpc("admin_set_blocked", { uid: id, b })); },
   };
 }
 
@@ -168,6 +178,17 @@ function DemoBackend() {
     },
     async searchAll(q) { return db.messages.filter(m => (m.text + JSON.stringify(m.translations)).toLowerCase().includes(q.toLowerCase())); },
     async savePush() {},
+    async touch() {}, async isAdmin() { return true; },
+    async listContacts() { return db.contacts || []; },
+    async saveContact(c) { db.contacts = (db.contacts || []).filter(x => x.phone !== c.phone); db.contacts.push(c); save(); return c; },
+    async deleteContact(phone) { db.contacts = (db.contacts || []).filter(x => x.phone !== phone); save(); },
+    async adminStats() { return { users: 3, users_today: 1, active_today: 2, active_week: 3, blocked: 0, chats: db.chats.filter(c => c.kind !== "self").length, groups: 0,
+      messages: db.messages.length, messages_today: db.messages.length, voice: 0, images: 0,
+      by_lang: [{ k: "he", n: 1 }, { k: "th", n: 1 }, { k: "ru", n: 1 }], by_country: [{ k: "IL", n: 1 }, { k: "TH", n: 1 }, { k: "RU", n: 1 }],
+      per_day: [{ d: new Date().toISOString().slice(0, 10), n: db.messages.length }] }; },
+    async adminUsers() { return Object.values(db.profiles).filter(Boolean).map(p => ({ ...p, country: { he: "IL", th: "TH", ru: "RU" }[p.lang] || "?",
+      created_at: new Date().toISOString(), last_seen: new Date().toISOString(), blocked: !!p.blocked, msgs: db.messages.filter(m => m.sender_id === p.id).length, chats: 1 })); },
+    async setBlocked(id, b) { const p = db.profiles[id] || (id === "me" && db.profiles.me); if (p) p.blocked = b; save(); },
   };
 }
 
@@ -175,7 +196,7 @@ const B = DEMO ? DemoBackend() : RealBackend();
 
 /* ---------- מצב ---------- */
 let me = null, chats = [], cur = null, msgs = [], view = "home";
-const st = { showOrig: new Set(), open: null, simple: {}, typing: null, search: "", homeSearch: "", busy: false, aiQ: new Set() };
+const st = { showOrig: new Set(), open: null, simple: {}, typing: null, search: "", homeSearch: "", busy: false, aiQ: new Set(), trFail: new Set(), blobs: {} };
 let installEvt = null;
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; });
 
@@ -216,17 +237,23 @@ addEventListener("popstate", e => {
 
 /* ---------- שיחות ---------- */
 const others = c => (c.members || []).filter(m => m.user_id !== me.id);
-const chatTitle = c => c.kind === "self" ? T("selfChat") : c.kind === "group" ? (c.title || T("newGroup")) : (others(c)[0]?.name || "?");
+let contacts = [];
+const normPhone = p => String(p || "").replace(/\D/g, "").slice(-9);
+const nameOf = u => { if (!u) return "?"; const k = contacts.find(x => (x.user_id && x.user_id === (u.user_id || u.id)) || (u.phone && normPhone(x.phone) === normPhone(u.phone)));
+  return k?.name || u.name || "?"; };
+const chatTitle = c => c.kind === "self" ? T("selfChat") : c.kind === "group" ? (c.title || T("newGroup")) : nameOf(others(c)[0]);
+const AVC = [["#7c3aed", "#db2777"], ["#2563eb", "#06b6d4"], ["#059669", "#84cc16"], ["#ea580c", "#facc15"], ["#db2777", "#f97316"], ["#0891b2", "#6366f1"], ["#4f46e5", "#a855f7"]];
+const avStyle = n => { let h = 0; for (const ch of String(n || "")) h = (h * 31 + ch.charCodeAt(0)) >>> 0; const [a, b] = AVC[h % AVC.length]; return `background:linear-gradient(135deg,${a},${b})`; };
 const targetLangs = c => c.kind === "self" ? [c.self_target_lang || "en"] : [...new Set(others(c).map(m => m.lang).filter(Boolean))];
 function msgText(m, c, lang = me.lang) {
-  if (m.sender_id === me.id && c.kind !== "self") return m.text;
+  if (m.sender_id === me.id && c.kind !== "self") { if (!m.src_lang || m.src_lang === lang) return m.text; return m.translations?.[lang] ?? null; }
   if (c.kind === "self") { const tl = m.src_lang && m.src_lang !== me.lang ? me.lang : (c.self_target_lang || "en"); return m.translations?.[tl] ?? null; }
   if (m.src_lang === lang) return m.text;
   return m.translations?.[lang] ?? null;
 }
 const previewText = (m, c) => { if (!m) return ""; const ic = { voice: "🎤 ", image: "📷 ", location: "📍 ", task: "✅ " }[m.kind] || "";
   return ic + (m.sender_id === me.id ? m.text : (msgText(m, c) ?? m.text)); };
-async function loadChats() { try { chats = await B.listChats(); } catch (e) { console.error(e); } }
+async function loadChats() { try { [chats, contacts] = await Promise.all([B.listChats(), B.listContacts().catch(() => contacts)]); } catch (e) { console.error(e); } }
 async function openChat(id, highlight) {
   await loadChats(); cur = chats.find(c => c.id === id); if (!cur) return;
   msgs = await B.listMessages(id); st.open = null; st.search = ""; st.highlight = highlight || null;
@@ -235,27 +262,33 @@ async function openChat(id, highlight) {
   nav("chat");
 }
 function historyFor(c, n = 8) {
-  return msgs.slice(-n).map(m => ({ who: m.sender_id === me.id ? me.name : (c.members.find(x => x.user_id === m.sender_id)?.name || "?"), text: m.text }));
+  return msgs.slice(-n).map(m => ({ who: m.sender_id === me.id ? me.name : nameOf(c.members.find(x => x.user_id === m.sender_id)), text: m.text }));
 }
 // השלמת תרגום חסר (הודעה שהגיעה בלי תרגום לשפה שלי / שינוי שפת יעד)
 async function ensureTr(m, c, lang) {
-  const key = m.id + lang; if (st.aiQ.has(key) || !m.text) return; st.aiQ.add(key);
+  const key = m.id + lang; if (st.aiQ.has(key) || !m.text) return; st.aiQ.add(key); st.trFail.delete(key);
   try {
     const r = await B.ai("translate", { text: m.text, src_hint: m.src_lang, targets: [lang], context: c.context, glossary: c.glossary, history: historyFor(c) });
+    if (!r?.translations?.[lang]) throw new Error("empty");
     const tr = { ...(m.translations || {}), ...(r.translations || {}) };
-    m.translations = tr; await B.updateMessage(m.id, { translations: tr }); renderMsgs();
-  } catch (e) { console.error(e); }
+    m.translations = tr; renderMsgs(); B.updateMessage(m.id, { translations: tr }).catch(() => {});
+  } catch (e) { console.error(e); st.trFail.add(key); st.aiQ.delete(key); renderMsgs(); }
 }
 
 /* ---------- כניסה ---------- */
 function renderLogin(step = 1, email = "") {
-  $("#app").innerHTML = `${demoBar()}<div class="center hero">
-    <img class="logo" src="icon-192.png" alt=""><h1>${esc(T("app"))}</h1><p>${esc(T("loginSub"))}</p>
-    ${step === 1 ? `<div class="f"><label>${esc(T("email"))}</label><input class="in" id="em" type="email" inputmode="email" autocomplete="email" dir="ltr" value="${esc(email)}"></div>
-      <button class="btn" id="go">${esc(T("sendCode"))}</button>`
-    : `<div class="warnbox">${esc(T("linkSent", { email }))}</div><div class="f"><label>${esc(T("code"))}</label><input class="in" id="cd" inputmode="numeric" autocomplete="one-time-code" dir="ltr" maxlength="10"></div>
-      <button class="btn" id="go">${esc(T("verify"))}</button><button class="btn alt" id="bk">${esc(T("back"))}</button>`}
-  </div>`;
+  $("#app").innerHTML = `${demoBar()}<div class="login">
+    <div class="orbs"><span>שלום</span><span>Hello</span><span>สวัสดี</span><span>Привет</span><span>مرحبا</span><span>你好</span><span>Hola</span><span>नमस्ते</span></div>
+    <div class="lcard">
+      <img class="logo" src="icon-192.png" alt=""><h1>ChatTranslate</h1><p class="lsub">${esc(T("loginSub"))}</p>
+      ${step === 1 ? `<div class="f"><label>${esc(T("email"))}</label><input class="in" id="em" type="email" inputmode="email" autocomplete="email" dir="ltr" value="${esc(email)}" placeholder="name@gmail.com"></div>
+        <button class="btn grad" id="go">${esc(T("sendCode"))} →</button>
+        <button class="pill dark" id="ll" style="margin-top:14px">🌐 ${esc(langName(uiLang))}</button>`
+      : `<div class="mailicon">📧</div><div class="warnbox">${esc(T("linkSent", { email }))}</div><div class="f"><label>${esc(T("code"))}</label><input class="in" id="cd" inputmode="numeric" autocomplete="one-time-code" dir="ltr" maxlength="10"></div>
+        <button class="btn grad" id="go">${esc(T("verify"))}</button><button class="btn alt" id="bk">${esc(T("back"))}</button>`}
+    </div></div>`;
+  $("#ll") && ($("#ll").onclick = () => sheet(`<div class="langgrid" id="lgd">${LANGS.map(([c, n]) => `<button data-l="${c}">${esc(n)}</button>`).join("")}</div>`,
+    o => o.onclick = async e => { const b = e.target.closest("[data-l]"); if (!b) return; closeSheet(); await setUiLang(b.dataset.l); ls.set("ui_pick", b.dataset.l); renderLogin(1, $("#em")?.value || ""); }));
   const go = $("#go");
   if (step === 1) go.onclick = async () => { const e = $("#em").value.trim(); if (!/\S+@\S+\.\S+/.test(e)) return toast(T("email"));
     go.disabled = true; try { await B.sendCode(e); renderLogin(2, e); } catch (x) { toast(x.message || T("error")); go.disabled = false; } };
@@ -265,7 +298,7 @@ function renderLogin(step = 1, email = "") {
     go.onclick = async () => { go.disabled = true; try { await B.verify(email, $("#cd").value.trim()); await afterLogin(email); } catch (x) { toast(x.message || T("error")); go.disabled = false; } }; }
 }
 function renderProfile(email) {
-  const p = me || { name: "", phone: "", lang: deviceLang(), email };
+  const p = me || { name: "", phone: "", lang: ls.get("ui_pick", null) || deviceLang(), email };
   $("#app").innerHTML = `${demoBar()}<div class="top"><h1>${esc(T("profileTitle"))}</h1></div><div class="scroll" style="padding:16px">
     <div class="f"><label>${esc(T("name"))}</label><input class="in" id="nm" value="${esc(p.name)}"></div>
     <div class="f"><label>${esc(T("phone"))}</label><input class="in" id="ph" type="tel" inputmode="tel" dir="ltr" value="${esc(p.phone || "")}"></div>
@@ -285,8 +318,19 @@ async function afterLogin(email) {
 }
 
 /* ---------- מסך ראשי ---------- */
+function deviceInfo() {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+  const reg = (navigator.languages || []).map(l => l.split("-")[1]).find(Boolean);
+  const TZ = { "Asia/Jerusalem": "IL", "Asia/Tel_Aviv": "IL", "Asia/Bangkok": "TH", "Europe/Moscow": "RU", "Europe/Kiev": "UA", "Europe/Kyiv": "UA",
+    "America/New_York": "US", "America/Chicago": "US", "America/Los_Angeles": "US", "Europe/London": "GB", "Europe/Paris": "FR", "Europe/Berlin": "DE",
+    "Asia/Kolkata": "IN", "Asia/Manila": "PH", "Asia/Shanghai": "CN", "Africa/Addis_Ababa": "ET", "Africa/Asmara": "ER", "Asia/Colombo": "LK", "Asia/Kathmandu": "NP" };
+  const ua = navigator.userAgent; const dev = /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iPhone" : /Windows/.test(ua) ? "Windows" : /Mac/.test(ua) ? "Mac" : "Other";
+  return { timezone: tz, country: (TZ[tz] || reg || "").toUpperCase() || null, device: dev };
+}
 async function startApp() {
   B.subscribe({ msg: onMsg, member: onMember, chat: onChat });
+  B.touch(deviceInfo()).catch(() => {});
+  me.isAdmin = await B.isAdmin().catch(() => false);
   await loadChats();
   history.replaceState({ v: "home" }, ""); view = "home"; rerender();
   // פרמטרים בכתובת: הוספה מ-QR/הזמנה, פתיחת שיחה מהתראה, שיתוף מאפליקציה אחרת
@@ -296,36 +340,60 @@ async function startApp() {
   const sh = q.get("text") || q.get("title"); if (sh) showShared([q.get("title"), q.get("text"), q.get("url")].filter(Boolean).join("\n"));
   if (q.toString()) history.replaceState({ v: "home" }, "", location.pathname);
 }
+function bottomNav(active) {
+  const it = [["chats", "💬", T("tabChats")], ["self", "文", T("selfChat")], ["tools", "✨", T("tabTools")], ["settings", "⚙️", T("settings")]];
+  return `<nav class="bnav">${it.map(([k, i, l]) => `<button data-tab="${k}" class="${active === k ? "on" : ""}"><span class="bi">${i}</span><span>${esc(l)}</span></button>`).join("")}</nav>`;
+}
+function bindNav() {
+  $(".bnav")?.addEventListener("click", async e => { const b = e.target.closest("[data-tab]"); if (!b) return; const k = b.dataset.tab;
+    if (k === "self") return openChat(await B.openSelf());
+    if (k === "settings") return nav("settings");
+    st.tab = k; if (view !== "home") nav("home"); else rerender(); });
+}
 function renderHome() {
+  if (st.tab === "tools") return renderTools();
   const list = chats.filter(c => c.kind !== "self").sort((a, b) => (b.last_message_at || "").localeCompare(a.last_message_at || ""));
-  const self = chats.find(c => c.kind === "self");
   const q = st.homeSearch.toLowerCase();
   const shown = q ? list.filter(c => chatTitle(c).toLowerCase().includes(q)) : list;
-  $("#app").innerHTML = `${demoBar()}<div class="top"><h1>${esc(T("app"))}</h1>
-    <button class="ib" id="hs" title="${esc(T("search"))}">${ICON.search}</button>
-    <button class="ib" id="hc" title="${esc(T("liveCam"))}">${ICON.cam}</button>
-    <button class="ib" id="hm">${ICON.menu}</button></div>
-    ${st.homeSearchOpen ? `<div class="searchbar"><input class="in" id="hq" placeholder="${esc(T("search"))}" value="${esc(st.homeSearch)}"></div>` : ""}
-    <div class="scroll" id="hl">
-      <div class="row" data-self="1"><div class="av self">文</div><div class="grow"><div class="t1">${esc(T("selfChat"))}</div>
-        <div class="t2"><span>${esc(self?.last ? previewText(self.last, self) : T("selfSub"))}</span></div></div></div>
-      ${shown.map(c => `<div class="row" data-c="${c.id}"><div class="av">${c.kind === "group" ? "👥" : esc(initial(chatTitle(c)))}</div><div class="grow">
-        <div class="t1"><span>${esc(chatTitle(c))} ${c.kind === "direct" ? `<span class="lang">${esc(langName(others(c)[0]?.lang))}</span>` : ""}</span><small>${c.last ? fmtTime(c.last.created_at) : ""}</small></div>
-        <div class="t2"><span style="overflow:hidden;text-overflow:ellipsis">${esc(previewText(c.last, c))}</span>${c.unread ? `<span class="badge">${c.unread}</span>` : ""}</div></div></div>`).join("")}
-      ${!list.length ? `<div class="empty">${esc(T("noChats"))}</div>` : ""}
-      <div id="sres"></div>
-    </div><button class="fab" id="fab">+</button>`;
-  $("#hs").onclick = () => { st.homeSearchOpen = !st.homeSearchOpen; st.homeSearch = ""; rerender(); $("#hq")?.focus(); };
-  $("#hc").onclick = () => nav("cam");
-  $("#hm").onclick = homeMenu;
-  $("#fab").onclick = newChatSheet;
-  $("#hl").onclick = async e => { const r = e.target.closest("[data-c],[data-self],[data-m]"); if (!r) return;
-    if (r.dataset.self) return openChat(await B.openSelf());
+  const unread = list.reduce((n, c) => n + (c.unread || 0), 0);
+  $("#app").innerHTML = `${demoBar()}${me.blocked ? `<div class="demo" style="background:#ffd6d6;color:#8a0000">${esc(T("blockedMsg"))}</div>` : ""}
+    <header class="hero2">
+      <div class="hrow"><div class="logo2"><img src="icon-192.png" alt=""></div>
+        <div class="grow"><div class="hi">${esc(T("hello", { name: me.name }))}</div><div class="brand">ChatTranslate</div></div>
+        <button class="pill" id="hl1">🌐 ${esc(langName(me.lang))}</button></div>
+      <div class="sbox">${ICON.search}<input id="hq" placeholder="${esc(T("searchChats"))}" value="${esc(st.homeSearch)}"></div>
+      <div class="stats"><span>💬 ${list.length} ${esc(T("chats"))}</span>${unread ? `<span class="hot">● ${unread} ${esc(T("newMsgs"))}</span>` : ""}</div>
+    </header>
+    <div class="scroll list" id="hl">
+      ${shown.map((c, i) => `<div class="row card" data-c="${c.id}" style="animation-delay:${Math.min(i, 12) * 35}ms">
+        <div class="av" style="${c.kind === "group" ? "background:linear-gradient(135deg,#0ea5e9,#22c55e)" : avStyle(chatTitle(c))}">${c.kind === "group" ? "👥" : esc(initial(chatTitle(c)))}</div><div class="grow">
+        <div class="t1"><span class="nm">${esc(chatTitle(c))}</span><small>${c.last ? fmtTime(c.last.created_at) : ""}</small></div>
+        <div class="t2"><span class="pv">${esc(previewText(c.last, c)) || `<i>${esc(T("noMsgs"))}</i>`}</span>${c.unread ? `<span class="badge">${c.unread}</span>` : c.kind === "direct" ? `<span class="lang">${esc(langName(others(c)[0]?.lang))}</span>` : ""}</div></div></div>`).join("")}
+      ${!list.length ? `<div class="emptybig"><div class="bubbles"><span>שלום</span><span>Hello</span><span>สวัสดี</span><span>Привет</span><span>مرحبا</span><span>你好</span></div>
+        <h3>${esc(T("emptyTitle"))}</h3><p>${esc(T("noChats"))}</p><button class="btn grad" id="e1">＋ ${esc(T("newChat"))}</button></div>` : ""}
+      <div id="sres"></div><div style="height:90px"></div>
+    </div><button class="fab" id="fab" aria-label="${esc(T("newChat"))}">＋</button>${bottomNav("chats")}`;
+  bindNav();
+  $("#hl1").onclick = langSheet;
+  $("#fab").onclick = newChatSheet; $("#e1") && ($("#e1").onclick = newChatSheet);
+  $("#hl").onclick = async e => { const r = e.target.closest("[data-c],[data-m]"); if (!r) return;
     if (r.dataset.m) return openChat(r.dataset.mc, r.dataset.m);
     openChat(r.dataset.c); };
-  const hq = $("#hq"); if (hq) { hq.oninput = () => { st.homeSearch = hq.value; clearTimeout(st.hst); st.hst = setTimeout(homeSearch, 400);
-      const pos = hq.selectionStart; rerender(); const n = $("#hq"); n.focus(); n.setSelectionRange(pos, pos); }; }
+  const hq = $("#hq"); hq.oninput = () => { st.homeSearch = hq.value; clearTimeout(st.hst); st.hst = setTimeout(homeSearch, 400);
+      const pos = hq.selectionStart; rerender(); const n = $("#hq"); n.focus(); n.setSelectionRange(pos, pos); };
   if (st.homeSearch.length > 1) homeSearch(true);
+}
+function renderTools() {
+  const tools = [["cam", "📷", T("liveCam"), T("liveCamSub"), "#7c3aed,#db2777"], ["docs", "📄", T("docs"), T("docsSub"), "#2563eb,#06b6d4"],
+    ["broadcast", "📣", T("broadcast"), T("broadcastSub"), "#ea580c,#facc15"], ["phrases", "⭐", T("phrases"), T("phrasesSub"), "#059669,#84cc16"],
+    ["qr", "🔳", T("myQr"), T("myQrSub"), "#0891b2,#6366f1"], ["help", "❓", T("help"), T("helpSub"), "#64748b,#94a3b8"]];
+  if (me.isAdmin) tools.push(["admin", "🛡️", T("admin"), T("adminSub"), "#111827,#4f46e5"]);
+  $("#app").innerHTML = `${demoBar()}<header class="hero2 small"><div class="hrow"><div class="grow"><div class="brand">${esc(T("tabTools"))}</div><div class="hi">${esc(T("toolsSub"))}</div></div>
+      <button class="pill" id="hl1">🌐 ${esc(langName(me.lang))}</button></div></header>
+    <div class="scroll"><div class="tools">${tools.map(([k, i, t, d, g], n) => `<button class="tool" data-v="${k}" style="animation-delay:${n * 50}ms">
+      <span class="ti" style="background:linear-gradient(135deg,${g})">${i}</span><b>${esc(t)}</b><small>${esc(d)}</small></button>`).join("")}</div><div style="height:90px"></div></div>${bottomNav("tools")}`;
+  bindNav(); $("#hl1").onclick = langSheet;
+  $(".tools").onclick = e => { const b = e.target.closest("[data-v]"); if (!b) return; if (b.dataset.v === "qr") return showMyQr(); nav(b.dataset.v); };
 }
 async function homeSearch(cachedOnly) {
   const q = st.homeSearch.trim(); const box = $("#sres"); if (!box || q.length < 2) return;
@@ -341,8 +409,19 @@ function homeMenu() {
     <button data-v="cam"><span class="e">📷</span>${esc(T("liveCam"))}</button>
     <button data-v="phrases"><span class="e">⭐</span>${esc(T("phrases"))}</button>
     <button data-v="settings"><span class="e">⚙️</span>${esc(T("settings"))}</button>
-    <button data-v="help"><span class="e">❓</span>${esc(T("help"))}</button></div>`,
+    <button data-v="help"><span class="e">❓</span>${esc(T("help"))}</button>
+    ${me.isAdmin ? `<button data-v="admin"><span class="e">🛡️</span><b>${esc(T("admin"))}</b></button>` : ""}</div>`,
     o => o.onclick = e => { const b = e.target.closest("[data-v]"); if (b) { closeSheet(); nav(b.dataset.v); } });
+}
+
+function langSheet() {
+  sheet(`<h2>🌐 ${esc(T("myLang"))}</h2><p class="s">${esc(T("langSub"))}</p><input class="in" id="lq" placeholder="${esc(T("search"))}">
+    <div class="langgrid" id="lgd">${LANGS.map(([c, n]) => `<button data-l="${c}" class="${c === me.lang ? "on" : ""}">${esc(n)}</button>`).join("")}</div>`, o => {
+    $("#lq").oninput = e => { const q = e.target.value.toLowerCase(); o.querySelectorAll("[data-l]").forEach(b => b.style.display = (b.textContent + b.dataset.l).toLowerCase().includes(q) ? "" : "none"); };
+    $("#lgd").onclick = async e => { const b = e.target.closest("[data-l]"); if (!b) return; closeSheet();
+      try { me = { ...me, ...(await B.saveProfile({ name: me.name, phone: me.phone, email: me.email, lang: b.dataset.l })) }; } catch (x) { return toast(x.message || T("error")); }
+      st.aiQ.clear(); st.trFail.clear(); await setUiLang(me.lang); rerender(); toast("🌐 " + langName(me.lang)); };
+  });
 }
 
 /* ---------- שיחה חדשה / QR / קבוצה ---------- */
@@ -357,26 +436,44 @@ function askContext(cb) {
   });
 }
 function newChatSheet() {
+  const list = contacts.map(k => `<div class="row crow" data-k="${esc(k.phone)}"><div class="av" style="${avStyle(k.name)}">${esc(initial(k.name))}</div>
+    <div class="grow"><div class="t1"><span>${esc(k.name)}</span></div><div class="t2" dir="ltr" style="justify-content:flex-start">${esc(k.phone)}${k.user_id ? "" : ` · ${esc(T("notJoined"))}`}</div></div></div>`).join("");
   sheet(`<h2>${esc(T("newChat"))}</h2>
-    <div class="f"><label>${esc(T("byPhone"))}</label><div style="display:flex;gap:6px"><input class="in" id="fq" dir="ltr"><button class="btn" style="width:auto;margin:0" id="fg">${esc(T("find"))}</button></div></div>
+    <div class="f"><label>${esc(T("contactName"))}</label><input class="in" id="fn" placeholder="${esc(T("contactNamePh"))}"></div>
+    <div class="f"><label>${esc(T("phone"))}</label><input class="in" id="fq" type="tel" inputmode="tel" dir="ltr" placeholder="050-0000000"></div>
+    <button class="btn" id="fg">${esc(T("saveAndChat"))}</button>
     <div id="fr"></div>
-    <div class="menu"><button id="sq"><span class="e">📷</span>${esc(T("scanQr"))}</button>
-    <button id="mq"><span class="e">🔳</span>${esc(T("myQr"))}</button>
-    <button id="ng"><span class="e">👥</span>${esc(T("newGroup"))}</button></div>`, () => {
+    <div class="quick"><button id="sq"><span>📷</span>${esc(T("scanQr"))}</button><button id="mq"><span>🔳</span>${esc(T("myQr"))}</button><button id="ng"><span>👥</span>${esc(T("newGroup"))}</button></div>
+    ${contacts.length ? `<h3 class="ah">${esc(T("contacts"))} (${contacts.length})</h3><div class="clist">${list}</div>` : ""}`, o => {
     $("#fg").onclick = async () => {
-      const q = $("#fq").value.trim(); if (!q) return; const fr = $("#fr"); fr.innerHTML = `<span class="spin"></span>`;
+      const name = $("#fn").value.trim(), q = $("#fq").value.trim();
+      if (!name) { $("#fn").focus(); return toast(T("contactName")); }
+      if (normPhone(q).length < 9) { $("#fq").focus(); return toast(T("phone")); }
+      const fr = $("#fr"); fr.innerHTML = `<div style="text-align:center;padding:10px"><span class="spin"></span></div>`;
       const u = await B.findUser(q).catch(() => null);
+      try { await B.saveContact({ phone: q, name, user_id: u?.id || null }); contacts = await B.listContacts().catch(() => contacts); } catch (e) { console.error(e); }
       if (u) { closeSheet(); askContext(async ctx => openChat(await B.openDirect(u.id, ctx))); return; }
-      const link = `${APP_URL}?add=${me.id}`, txt = T("inviteText", { link });
-      const ph = q.replace(/\D/g, "").replace(/^0/, "972");
-      fr.innerHTML = `<div class="warnbox">${esc(T("notFound", { q }))}</div>
-        ${/@/.test(q) ? `<a class="btn" style="display:block;text-align:center;text-decoration:none" href="mailto:${esc(q)}?subject=ChatTranslate&body=${encodeURIComponent(txt)}">${esc(T("inviteMail"))}</a>`
-          : `<a class="btn green" style="display:block;text-align:center;text-decoration:none" target="_blank" href="https://wa.me/${ph}?text=${encodeURIComponent(txt)}">${esc(T("inviteWa"))}</a>`}`;
+      showInvite(fr, name, q);
     };
+    o.querySelector(".clist")?.addEventListener("click", async e => { const r = e.target.closest("[data-k]"); if (!r) return;
+      const k = contacts.find(x => x.phone === r.dataset.k); if (!k) return;
+      if (k.user_id) { closeSheet(); const ex = chats.find(c => c.kind === "direct" && others(c)[0]?.user_id === k.user_id);
+        if (ex) return openChat(ex.id); return askContext(async ctx => openChat(await B.openDirect(k.user_id, ctx))); }
+      const u = await B.findUser(k.phone).catch(() => null);
+      if (u) { await B.saveContact({ ...k, user_id: u.id }); closeSheet(); return askContext(async ctx => openChat(await B.openDirect(u.id, ctx))); }
+      showInvite($("#fr"), k.name, k.phone); $("#fr").scrollIntoView({ behavior: "smooth" }); });
     $("#sq").onclick = () => { closeSheet(); nav("scan"); };
     $("#mq").onclick = showMyQr;
     $("#ng").onclick = newGroupSheet;
+    setTimeout(() => $("#fn")?.focus(), 100);
   });
+}
+function showInvite(box, name, phone) {
+  const link = `${APP_URL}?add=${me.id}`, txt = T("inviteText", { link });
+  const ph = String(phone).replace(/\D/g, "").replace(/^0/, "972");
+  box.innerHTML = `<div class="warnbox">${esc(T("notFound", { q: name }))}</div>
+    <a class="btn green" style="display:block;text-align:center;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/${ph}?text=${encodeURIComponent(txt)}">${esc(T("inviteWa"))}</a>
+    <a class="btn alt" style="display:block;text-align:center;text-decoration:none" href="sms:${esc(phone)}?body=${encodeURIComponent(txt)}">${esc(T("inviteSms"))}</a>`;
 }
 function showMyQr() {
   const link = `${APP_URL}?add=${me.id}`; let img = "";
@@ -387,7 +484,7 @@ function showMyQr() {
       if (navigator.share) navigator.share({ text: txt }).catch(() => {}); else { await navigator.clipboard.writeText(txt).catch(() => {}); toast(T("copied")); } };
   });
 }
-function contactsList() { const m = new Map(); chats.filter(c => c.kind === "direct").forEach(c => others(c).forEach(o => m.set(o.user_id, o))); return [...m.values()]; }
+function contactsList() { const m = new Map(); chats.filter(c => c.kind === "direct").forEach(c => others(c).forEach(o => m.set(o.user_id, { ...o, name: nameOf(o) }))); return [...m.values()]; }
 function newGroupSheet() {
   const cs = contactsList();
   sheet(`<h2>${esc(T("newGroup"))}</h2><div class="f"><label>${esc(T("groupName"))}</label><input class="in" id="gn"></div>
@@ -420,9 +517,7 @@ function renderChat() {
     sd.innerHTML = tx.value.trim() ? ICON.send : ICON.mic;
     if (!self && Date.now() - (st.lastTyping || 0) > 2000) { st.lastTyping = Date.now(); B.sendTyping(c.id); } };
   tx.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && matchMedia("(pointer:fine)").matches) { e.preventDefault(); doSend(); } };
-  sd.onclick = () => { if (tx.value.trim()) doSend(); };
-  sd.onpointerdown = e => { if (!tx.value.trim()) { e.preventDefault(); startRec(); } };
-  sd.onpointerup = sd.onpointerleave = () => { if (st.rec) stopRec(); };
+  sd.onclick = () => { if (tx.value.trim()) return doSend(); if (st.rec) return stopRec(true); startRec(); };
   $("#att").onclick = attachSheet;
   $("#fimg").onchange = e => sendImage(e.target.files[0], false);
   $("#fcam").onchange = e => sendImage(e.target.files[0], true);
@@ -447,20 +542,25 @@ function renderPin() {
 function isRead(m) { const o = others(cur); return o.length && o.every(x => (x.last_read_at || "") >= m.created_at); }
 function bubble(m) {
   const c = cur, mine = m.sender_id === me.id, self = c.kind === "self";
-  const who = !mine && c.kind === "group" ? `<div class="who">${esc(c.members.find(x => x.user_id === m.sender_id)?.name || "")}</div>` : "";
+  const who = !mine && c.kind === "group" ? `<div class="who">${esc(nameOf(c.members.find(x => x.user_id === m.sender_id)))}</div>` : "";
   let main = msgText(m, c);
   const needLang = self ? (m.src_lang && m.src_lang !== me.lang ? me.lang : (c.self_target_lang || "en")) : me.lang;
-  if (main == null) { main = null; if (m.text) ensureTr(m, c, needLang); }
+  const failed = st.trFail.has(m.id + needLang);
+  if (main == null && m.text && !failed) ensureTr(m, c, needLang);
+  const pending = failed ? `<button class="retry" data-retry="${m.id}">⚠️ ${esc(T("trFailed"))} · ${esc(T("retry"))}</button><div class="orig" style="border:0">${esc(m.text)}</div>`
+    : `<span class="typingdots"><i></i><i></i><i></i></span> <span class="mut">${esc(T("translating"))}</span>`;
   const showOrig = self || (!mine && st.showOrig.has(m.id));
   let body = "";
-  if (m.kind === "image") body += `<img src="${esc(m.media_url)}" loading="lazy" alt="">`;
-  if (m.kind === "voice") body += `<audio controls preload="none" src="${esc(m.media_url)}"></audio>`;
+  if (m.kind === "image") body += `<img src="${esc(m.media_url)}" loading="lazy" alt="" data-view="${esc(m.media_url)}">`;
+  if (m.kind === "voice") { body += `<audio controls preload="metadata" src="${esc(m.media_url)}"></audio>`;
+    if (!m.text && m.meta?.tx === "pending") body += `<div class="mut" style="margin-top:4px"><span class="typingdots"><i></i><i></i><i></i></span> ${esc(T("transcribing"))}</div>`;
+    if (!m.text && m.meta?.tx === "failed" && mine) body += `<button class="retry" data-retx="${m.id}">⚠️ ${esc(T("txFailed"))} · ${esc(T("retry"))}</button>`; }
   if (m.kind === "location") { const { lat, lng } = m.meta || {};
     body += `<a href="https://www.google.com/maps?q=${lat},${lng}" target="_blank" rel="noopener">📍 ${esc(T("openMap"))}</a><div class="orig" style="border:0">${(+lat).toFixed(5)}, ${(+lng).toFixed(5)}</div>`; }
   if (m.kind === "task") { const d = m.meta?.done;
-    body += `<div class="task"><div class="box ${d ? "on" : ""}" data-task="${m.id}">${d ? "✓" : ""}</div><div class="main">${main == null ? `<span class="spin"></span>` : esc(main)}
+    body += `<div class="task"><div class="box ${d ? "on" : ""}" data-task="${m.id}">${d ? "✓" : ""}</div><div class="main">${main == null ? pending : esc(main)}
       <div class="orig" style="border:0;margin:0">${d ? esc(T("doneBy", { name: d })) : esc(T("notDone"))}</div></div></div>`; }
-  else if (m.text) body += `<div class="main">${main == null ? `<span class="spin"></span> ${esc(T("translating"))}` : hl(main)}</div>`;
+  else if (m.text) body += `<div class="main">${main == null ? pending : hl(main)}</div>`;
   if (showOrig && m.text) body += `<div class="orig">${self ? "" : esc(T("original")) + " · "}${hl(m.text)}</div>`;
   if (mine && !self && prefs.back && m.meta?.back) body += `<div class="backtr">↩ ${esc(T("backTr"))}: ${esc(m.meta.back)}</div>`;
   const ocr = m.meta?.ocr?.[me.lang]; if (ocr) body += `<div class="simple">🔤 ${esc(ocr)}</div>`;
@@ -488,6 +588,11 @@ function renderMsgs(toBottom) {
   else if (toBottom || atBottom) box.scrollTop = box.scrollHeight;
 }
 async function msgClick(e) {
+  const rt = e.target.closest("[data-retry]"); if (rt) { const m = msgs.find(x => x.id === rt.dataset.retry);
+    const self = cur.kind === "self"; const lang = self ? (m.src_lang && m.src_lang !== me.lang ? me.lang : (cur.self_target_lang || "en")) : me.lang;
+    st.trFail.delete(m.id + lang); renderMsgs(); return; }
+  const rx = e.target.closest("[data-retx]"); if (rx) { const m = msgs.find(x => x.id === rx.dataset.retx); m.meta = { ...(m.meta || {}), tx: "pending" }; renderMsgs(); transcribe(m, cur); return; }
+  const iv = e.target.closest("[data-view]"); if (iv) return openViewer(iv.dataset.view);
   const tb = e.target.closest("[data-task]"); if (tb) { const m = msgs.find(x => x.id === tb.dataset.task);
     const meta = { ...(m.meta || {}), done: m.meta?.done ? null : me.name }; m.meta = meta; renderMsgs(); await B.updateMessage(m.id, { meta }); return; }
   const act = e.target.closest("[data-act]");
@@ -507,6 +612,25 @@ async function msgClick(e) {
     return; }
   if (e.target.closest("audio,a,img")) return;
   const b = e.target.closest("[data-mid]"); if (b) { st.open = st.open === b.dataset.mid ? null : b.dataset.mid; renderMsgs(); }
+}
+/* צפייה בתמונה על כל המסך עם הגדלה */
+function openViewer(src) {
+  const o = document.createElement("div"); o.className = "viewer";
+  o.innerHTML = `<div class="vbar"><a class="vbtn" href="${esc(src)}" download target="_blank" rel="noopener">⬇</a><button class="vbtn" data-x="1">✕</button></div><img src="${esc(src)}" alt="">`;
+  $("#app").appendChild(o); const img = o.querySelector("img");
+  let sc = 1, tx = 0, ty = 0, pts = new Map(), d0 = 0, s0 = 1, last = null, lastTap = 0;
+  const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${sc})`; };
+  const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  img.addEventListener("pointerdown", e => { img.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 2) { d0 = dist(); s0 = sc; } last = { x: e.clientX, y: e.clientY };
+    const now = Date.now(); if (pts.size === 1 && now - lastTap < 300) { sc = sc > 1 ? 1 : 2.5; if (sc === 1) { tx = ty = 0; } apply(); } lastTap = now; });
+  img.addEventListener("pointermove", e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 2) { sc = Math.min(6, Math.max(1, s0 * dist() / d0)); apply(); }
+    else if (sc > 1 && last) { tx += e.clientX - last.x; ty += e.clientY - last.y; last = { x: e.clientX, y: e.clientY }; apply(); } });
+  const up = e => { pts.delete(e.pointerId); if (pts.size < 2) last = null; if (sc <= 1) { tx = ty = 0; apply(); } };
+  img.addEventListener("pointerup", up); img.addEventListener("pointercancel", up);
+  img.addEventListener("wheel", e => { e.preventDefault(); sc = Math.min(6, Math.max(1, sc * (e.deltaY < 0 ? 1.15 : 0.87))); if (sc === 1) tx = ty = 0; apply(); }, { passive: false });
+  o.addEventListener("click", e => { if (e.target.closest("[data-x]") || e.target === o) o.remove(); });
 }
 async function pinMsg(id) { cur.pinned_message_id = id; renderPin(); renderMsgs(); await B.updateChat(cur.id, { pinned_message_id: id }); }
 async function ocrMessage(m) {
@@ -531,13 +655,17 @@ async function showSummary() {
 function chatSettings() {
   const g = [...(cur.glossary || [])];
   const draw = () => g.map((x, i) => `<div style="display:flex;gap:6px;align-items:center;margin:4px 0"><span class="grow">${esc(x.term)} → ${esc(x.as || x.term)}</span><button data-del="${i}">✕</button></div>`).join("");
-  sheet(`<h2>${esc(T("chatSettings"))}</h2><div class="f"><label>${esc(T("ctxTitle"))}</label><textarea class="in" id="cx">${esc(cur.context || "")}</textarea></div>
+  const o1 = cur.kind === "direct" ? others(cur)[0] : null;
+  sheet(`<h2>${esc(T("chatSettings"))}</h2>${o1 ? `<div class="f"><label>${esc(T("contactName"))}</label><input class="in" id="cn" value="${esc(nameOf(o1))}"></div>` : ""}<div class="f"><label>${esc(T("ctxTitle"))}</label><textarea class="in" id="cx">${esc(cur.context || "")}</textarea></div>
     <h3 style="margin:14px 0 2px">${esc(T("glossary"))}</h3><p class="s">${esc(T("glossarySub"))}</p><div id="gl">${draw()}</div>
     <div style="display:flex;gap:6px"><input class="in" id="gt" placeholder="${esc(T("term"))}"><input class="in" id="ga" placeholder="${esc(T("always"))}"><button class="btn" style="width:auto;margin:0" id="gadd">${esc(T("add"))}</button></div>
     <button class="btn" id="gs">${esc(T("save"))}</button>`, () => {
     $("#gadd").onclick = () => { const t = $("#gt").value.trim(); if (!t) return; g.push({ term: t, as: $("#ga").value.trim() || t }); $("#gt").value = $("#ga").value = ""; $("#gl").innerHTML = draw(); };
     $("#gl").onclick = e => { const d = e.target.closest("[data-del]"); if (d) { g.splice(+d.dataset.del, 1); $("#gl").innerHTML = draw(); } };
-    $("#gs").onclick = async () => { cur.context = $("#cx").value.trim(); cur.glossary = g; await B.updateChat(cur.id, { context: cur.context, glossary: g }); closeSheet(); toast(T("save") + " ✓"); };
+    $("#gs").onclick = async () => {
+      if (o1 && $("#cn").value.trim()) { try { await B.saveContact({ phone: o1.phone || ("id:" + o1.user_id), name: $("#cn").value.trim(), user_id: o1.user_id });
+        contacts = await B.listContacts().catch(() => contacts); renderChat(); } catch (e) { console.error(e); } }
+      cur.context = $("#cx").value.trim(); cur.glossary = g; await B.updateChat(cur.id, { context: cur.context, glossary: g }); closeSheet(); toast(T("save") + " ✓"); };
   });
 }
 function attachSheet() {
@@ -563,6 +691,7 @@ async function translateOut(text, c) {
 }
 async function doSend(text, kind = "text") {
   const tx = $("#tx"); text = text ?? tx.value.trim(); if (!text || st.busy) return;
+  if (me.blocked) return toast(T("blockedMsg"));
   const c = cur; st.busy = true; const sd = $("#sd"); if (kind === "text") { sd.innerHTML = `<span class="spin"></span>`; }
   let r = { src_lang: me.lang, translations: {} };
   try { r = await translateOut(text, c); } catch (e) { console.error(e); }
@@ -613,24 +742,53 @@ async function getRecorder() {
   return { r, s, chunks, mime: (mime || "audio/webm").split(";")[0] };
 }
 async function startRec() {
-  try { st.rec = await getRecorder(); st.rec.t0 = Date.now(); st.rec.r.start();
-    $("#sd")?.classList.add("rec"); const d = document.createElement("div"); d.className = "recbar"; d.id = "recbar"; d.innerHTML = `<span>● ${esc(T("recording"))}</span>`; $("#app").appendChild(d);
-  } catch (e) { st.rec = null; toast(T("error")); }
+  try { st.rec = await getRecorder(); st.rec.t0 = Date.now(); st.rec.r.start(250);
+    $("#sd")?.classList.add("rec"); $("#sd").innerHTML = ICON.send;
+    const d = document.createElement("div"); d.className = "recbar"; d.id = "recbar";
+    d.innerHTML = `<button class="reccancel" id="rcx">✕ ${esc(T("cancel"))}</button><span class="recdot"></span><b id="rct">0:00</b><span class="mut">${esc(T("recording"))}</span>`;
+    $(".comp").appendChild(d); $("#rcx").onclick = () => stopRec(false);
+    st.recT = setInterval(() => { const t = Math.floor((Date.now() - st.rec?.t0) / 1000) || 0; const el = $("#rct"); if (el) el.textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; }, 300);
+  } catch (e) { console.error(e); st.rec = null; toast(T("micError")); }
 }
-async function stopRec() {
-  const R = st.rec; st.rec = null; $("#sd")?.classList.remove("rec"); $("#recbar")?.remove(); if (!R) return;
+// ממיר את ההקלטה ל-WAV (פורמט שהבינה המלאכותית תמיד מבינה)
+async function toWav(blob) {
+  const ac = new (window.AudioContext || window.webkitAudioContext)();
+  const buf = await ac.decodeAudioData(await blob.arrayBuffer()); ac.close?.();
+  const rate = 16000, len = Math.ceil(buf.duration * rate);
+  const off = new OfflineAudioContext(1, len, rate); const src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start();
+  const pcm = (await off.startRendering()).getChannelData(0);
+  const dv = new DataView(new ArrayBuffer(44 + pcm.length * 2)); const w = (o, str) => [...str].forEach((c, i) => dv.setUint8(o + i, c.charCodeAt(0)));
+  w(0, "RIFF"); dv.setUint32(4, 36 + pcm.length * 2, true); w(8, "WAVE"); w(12, "fmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+  dv.setUint32(24, rate, true); dv.setUint32(28, rate * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); w(36, "data"); dv.setUint32(40, pcm.length * 2, true);
+  for (let i = 0; i < pcm.length; i++) dv.setInt16(44 + i * 2, Math.max(-1, Math.min(1, pcm[i])) * 0x7fff, true);
+  return new Blob([dv], { type: "audio/wav" });
+}
+async function audioForAi(blob) { try { return { mime: "audio/wav", data: await blobB64(await toWav(blob)) }; } catch (e) { console.error(e); return { mime: blob.type.split(";")[0] || "audio/webm", data: await blobB64(blob) }; } }
+async function stopRec(send) {
+  const R = st.rec; st.rec = null; clearInterval(st.recT); $("#sd")?.classList.remove("rec"); $("#recbar")?.remove(); if (!R) return;
   await new Promise(res => { R.r.onstop = res; R.r.stop(); }); R.s.getTracks().forEach(t => t.stop());
-  if (Date.now() - R.t0 < 700) return toast(T("record"));
-  const blob = new Blob(R.chunks, { type: R.mime }); const c = cur; const sd = $("#sd"); if (sd) sd.innerHTML = `<span class="spin"></span>`;
+  const s0 = $("#sd"); if (s0) s0.innerHTML = ICON.mic;
+  if (!send) return;
+  if (Date.now() - R.t0 < 700) return toast(T("tooShort"));
+  const blob = new Blob(R.chunks, { type: R.mime }); const c = cur;
   try {
-    const [url, data] = await Promise.all([B.upload(blob, R.mime.includes("mp4") ? "m4a" : R.mime.includes("ogg") ? "ogg" : "webm"), blobB64(blob)]);
-    const targets = c.kind === "self" ? [...new Set([...targetLangs(c), me.lang])] : targetLangs(c);
-    let r = {}; try { r = await B.ai("voice", { mime: R.mime, data, targets, src_hint: me.lang, context: c.context, glossary: c.glossary, history: historyFor(c),
-      back_lang: c.kind !== "self" && prefs.back ? me.lang : null, back_target: targets[0] }); } catch (e) { console.error(e); }
-    const m = await B.sendMessage({ chat_id: c.id, kind: "voice", text: r.transcript || "", src_lang: r.src_lang || me.lang, translations: r.translations || {}, media_url: url, meta: r.back ? { back: r.back } : {} });
-    addMsg(m);
+    const url = await B.upload(blob, R.mime.includes("mp4") ? "m4a" : R.mime.includes("ogg") ? "ogg" : "webm");
+    const m = await B.sendMessage({ chat_id: c.id, kind: "voice", text: "", src_lang: me.lang, translations: {}, media_url: url, meta: { tx: "pending" } });
+    st.blobs[m.id] = blob; addMsg(m); transcribe(m, c);
   } catch (e) { console.error(e); toast(T("error")); }
-  const s = $("#sd"); if (s) s.innerHTML = ICON.mic;
+}
+// תמלול ותרגום של הודעה קולית (אחרי שכבר נשלחה)
+async function transcribe(m, c) {
+  try {
+    const blob = st.blobs[m.id] || await (await fetch(m.media_url)).blob();
+    const a = await audioForAi(blob);
+    const targets = c.kind === "self" ? [...new Set([...targetLangs(c), me.lang])] : targetLangs(c);
+    const r = await B.ai("voice", { ...a, targets, src_hint: me.lang, context: c.context, glossary: c.glossary, history: historyFor(c),
+      back_lang: c.kind !== "self" && prefs.back ? me.lang : null, back_target: targets[0] });
+    if (!r.transcript) throw new Error("empty");
+    const patch = { text: r.transcript, src_lang: r.src_lang || me.lang, translations: r.translations || {}, meta: { ...(m.meta || {}), tx: "done", back: r.back } };
+    Object.assign(m, patch); renderMsgs(); await B.updateMessage(m.id, patch);
+  } catch (e) { console.error(e); m.meta = { ...(m.meta || {}), tx: "failed" }; renderMsgs(); B.updateMessage(m.id, { meta: m.meta }).catch(() => {}); }
 }
 
 /* ---------- זמן אמת ---------- */
@@ -669,8 +827,8 @@ function renderSettings() {
     ${installEvt ? `<div class="chk"><span class="grow">📲 ${esc(T("install"))}<br><small style="color:var(--mut)">${esc(T("installSub"))}</small></span><button class="btn alt" style="width:auto;margin:0" id="ins">${esc(T("install"))}</button></div>` : ""}
     <button class="btn alt" id="hp">❓ ${esc(T("help"))}</button>
     <button class="btn alt" id="lo" style="color:#c62828">${esc(T("logout"))}</button>
-    <p class="s" style="text-align:center;margin-top:16px">${esc(me.email || "")}</p></div>`;
-  bindBack();
+    <p class="s" style="text-align:center;margin-top:16px">${esc(me.email || "")}</p><div style="height:90px"></div></div>${bottomNav("settings")}`;
+  bindBack(); bindNav();
   $("#sv").onclick = async () => { try { me = await B.saveProfile({ name: $("#nm").value.trim() || me.name, phone: $("#ph").value.trim() || null, lang: $("#lg").value, email: me.email });
     await setUiLang(me.lang); toast(T("save") + " ✓"); rerender(); } catch (x) { toast(x.message || T("error")); } };
   $("#pb").onchange = e => { prefs.back = e.target.checked; savePrefs(); };
@@ -749,18 +907,27 @@ let camStream = null, camTimer = null;
 function stopMedia() { clearInterval(camTimer); camTimer = null; camStream?.getTracks().forEach(t => t.stop()); camStream = null; if (st.rec) { st.rec.s.getTracks().forEach(t => t.stop()); st.rec = null; } }
 async function startCam(video) { camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1280 } }, audio: false }); video.srcObject = camStream; await video.play(); }
 function renderCam() {
-  $("#app").innerHTML = topBar(T("liveCam")) + `<div class="camwrap"><video class="cam" id="vd" playsinline muted></video><div class="camov" id="co" hidden></div></div>
+  $("#app").innerHTML = topBar(T("liveCam")) + `<div class="camwrap"><video class="cam" id="vd" playsinline muted autoplay></video>
+    <div class="camhint" id="ch">${esc(T("camHint"))}</div><div class="camov" id="co" hidden></div></div>
     <div class="camctl"><select class="in" id="cl" style="flex:1">${LANGS.map(([c, n]) => `<option value="${c}" ${c === me.lang ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>
-    <button class="btn" style="width:auto;margin:0" id="cg">${esc(T("liveOff"))}</button></div>`;
-  bindBack(); const vd = $("#vd"), co = $("#co"), cg = $("#cg"); let busy = false;
-  startCam(vd).catch(() => toast(T("error")));
-  const tick = async () => { if (busy || !camStream) return; busy = true;
-    try { const cv = document.createElement("canvas"); const s = Math.min(1, 1024 / vd.videoWidth); cv.width = vd.videoWidth * s; cv.height = vd.videoHeight * s;
-      cv.getContext("2d").drawImage(vd, 0, 0, cv.width, cv.height); const data = cv.toDataURL("image/jpeg", .7).split(",")[1];
-      const r = await B.ai("ocr", { mime: "image/jpeg", data, target: $("#cl").value }); co.hidden = false;
-      co.innerHTML = (r.items && r.items.length ? r.items.map(i => `<div>${esc(i.t)}<div class="o">${esc(i.o)}</div></div>`).join("") : esc(r.translation || T("noText")));
-    } catch (e) { console.error(e); } busy = false; };
-  cg.onclick = () => { if (camTimer) { clearInterval(camTimer); camTimer = null; cg.textContent = T("liveOff"); } else { tick(); camTimer = setInterval(tick, 3500); cg.textContent = T("freeze"); } };
+    <button class="btn" style="width:auto;margin:0" id="cs1">📸 ${esc(T("snap"))}</button>
+    <button class="btn alt" style="width:auto;margin:0" id="cg">▶ ${esc(T("liveOff"))}</button></div>`;
+  bindBack(); const vd = $("#vd"), co = $("#co"), cg = $("#cg"), ch = $("#ch"); let busy = false;
+  startCam(vd).catch(e => { console.error(e); ch.textContent = T("camError"); });
+  const tick = async () => {
+    if (busy || !camStream || !vd.videoWidth) return; busy = true; ch.innerHTML = `<span class="typingdots"><i></i><i></i><i></i></span> ${esc(T("reading"))}`; ch.hidden = false;
+    try { const cv = document.createElement("canvas"); const s = Math.min(1, 1280 / vd.videoWidth); cv.width = vd.videoWidth * s; cv.height = vd.videoHeight * s;
+      cv.getContext("2d").drawImage(vd, 0, 0, cv.width, cv.height); const data = cv.toDataURL("image/jpeg", .75).split(",")[1];
+      const r = await B.ai("ocr", { mime: "image/jpeg", data, target: $("#cl").value });
+      co.hidden = false; ch.hidden = true;
+      co.innerHTML = (r.items && r.items.length ? r.items.map(i => `<div class="ci">${esc(i.t)}<div class="o">${esc(i.o)}</div></div>`).join("") : esc(r.translation || T("noText")))
+        + `<button class="cspeak" id="csp">🔊</button>`;
+      $("#csp").onclick = () => speak((r.items || []).map(i => i.t).join(". ") || r.translation, $("#cl").value);
+    } catch (e) { console.error(e); ch.textContent = T("error"); }
+    busy = false; };
+  $("#cs1").onclick = tick;
+  cg.onclick = () => { if (camTimer) { clearInterval(camTimer); camTimer = null; cg.innerHTML = "▶ " + esc(T("liveOff")); }
+    else { tick(); camTimer = setInterval(tick, 4000); cg.innerHTML = "⏸ " + esc(T("freeze")); } };
 }
 /* סריקת QR */
 function renderScan() {
@@ -790,7 +957,7 @@ function renderF2F() {
       const from = $("#l" + s).value, to = $("#l" + (s === "a" ? "b" : "a")).value, o = s === "a" ? "b" : "a";
       $("#s" + s).innerHTML = `<span class="spin"></span>`;
       try { const blob = new Blob(rr.chunks, { type: rr.mime });
-        const r = await B.ai("voice", { mime: rr.mime, data: await blobB64(blob), targets: [to], src_hint: from, context: cur?.context });
+        const r = await B.ai("voice", { ...(await audioForAi(blob)), targets: [to], src_hint: from, context: cur?.context });
         $("#s" + s).textContent = r.transcript || ""; const tr = r.translations?.[to] || ""; $("#s" + o).textContent = tr; $("#h" + o).textContent = "🔊"; speak(tr, to);
       } catch { $("#s" + s).textContent = T("error"); }
       return; }
@@ -807,19 +974,58 @@ async function showShared(text) {
     await B.sendMessage({ chat_id: id, kind: "text", text, src_lang: r.src_lang || "", translations: r.translations || {}, meta: {} }); openChat(id); });
 }
 
+/* ---------- לוח מנהל ---------- */
+const flag = cc => cc && /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc].map(c => 127397 + c.charCodeAt(0))) : "🌐";
+const fmtDT = iso => iso ? new Date(iso).toLocaleString(uiLang, { day: "numeric", month: "numeric", year: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+async function renderAdmin() {
+  if (!me.isAdmin) return nav("home", false);
+  $("#app").innerHTML = topBar(T("admin")) + `<div class="scroll" id="adm" style="padding:12px"><span class="spin"></span></div>`;
+  bindBack();
+  let s, users;
+  try { [s, users] = await Promise.all([B.adminStats(), B.adminUsers()]); } catch (e) { $("#adm").innerHTML = `<div class="warnbox">${esc(e.message || T("error"))}</div>`; return; }
+  const card = (n, l) => `<div class="kpi"><div class="n">${n}</div><div class="l">${esc(l)}</div></div>`;
+  const bars = (arr, lab) => { const mx = Math.max(1, ...arr.map(x => x.n));
+    return arr.map(x => `<div class="bar"><span class="bl">${lab(x.k)}</span><span class="bt"><i style="width:${x.n / mx * 100}%"></i></span><span class="bn">${x.n}</span></div>`).join(""); };
+  const days = s.per_day || []; const mxd = Math.max(1, ...days.map(d => d.n));
+  const draw = q => { q = (q || "").toLowerCase();
+    return users.filter(u => !q || [u.name, u.email, u.phone, u.country, langName(u.lang)].join(" ").toLowerCase().includes(q)).map(u => `
+    <div class="urow ${u.blocked ? "blk" : ""}"><div class="grow">
+      <div class="t1"><span>${flag(u.country)} ${esc(u.name || "—")} <span class="lang">${esc(langName(u.lang))}</span>${u.blocked ? ` <span class="lang" style="background:#ffd6d6;color:#8a0000">${esc(T("blocked"))}</span>` : ""}</span></div>
+      <div class="ud" dir="ltr">${esc(u.email || "")}${u.phone ? " · " + esc(u.phone) : ""}</div>
+      <div class="ud">${esc(T("joined"))}: ${fmtDT(u.created_at)} · ${esc(T("lastSeen"))}: ${fmtDT(u.last_seen)}</div>
+      <div class="ud">💬 ${u.msgs} ${esc(T("msgsWord"))} · 👥 ${u.chats} ${esc(T("chats"))} · ${esc(u.device || "")} · ${esc(u.timezone || "")}</div></div>
+      ${u.id !== me.id ? `<button class="btn ${u.blocked ? "green" : "alt"}" style="width:auto;margin:0;padding:8px 12px;font-size:14px" data-blk="${u.id}" data-b="${u.blocked ? 0 : 1}">${esc(u.blocked ? T("unblock") : T("block"))}</button>` : ""}</div>`).join(""); };
+  $("#adm").innerHTML = `
+    <div class="kpis">${card(s.users, T("aUsers"))}${card(s.users_today, T("aNewToday"))}${card(s.active_today, T("aActiveToday"))}${card(s.active_week, T("aActiveWeek"))}
+      ${card(s.chats, T("aChats"))}${card(s.groups, T("aGroups"))}${card(s.messages, T("aMessages"))}${card(s.messages_today, T("aMsgsToday"))}
+      ${card(s.voice, T("aVoice"))}${card(s.images, T("aImages"))}${card(s.blocked, T("blocked"))}</div>
+    <h3 class="ah">${esc(T("aPerDay"))}</h3><div class="days">${days.map(d => `<div class="day1" title="${d.d}: ${d.n}"><i style="height:${d.n / mxd * 100}%"></i><span>${d.d.slice(8)}</span></div>`).join("") || "—"}</div>
+    <h3 class="ah">${esc(T("aCountries"))}</h3>${bars(s.by_country || [], k => flag(k) + " " + esc(k))}
+    <h3 class="ah">${esc(T("aLangs"))}</h3>${bars(s.by_lang || [], k => esc(langName(k)))}
+    <h3 class="ah">${esc(T("aUsersList"))} (${users.length})</h3>
+    <div style="display:flex;gap:6px;margin-bottom:8px"><input class="in" id="aq" placeholder="${esc(T("search"))}"><button class="btn alt" style="width:auto;margin:0" id="acsv">CSV</button></div>
+    <div id="al">${draw("")}</div>`;
+  $("#aq").oninput = e => { $("#al").innerHTML = draw(e.target.value); };
+  $("#acsv").onclick = () => { const h = ["name", "email", "phone", "lang", "country", "device", "created_at", "last_seen", "msgs", "chats", "blocked"];
+    const csv = "\ufeff" + [h.join(","), ...users.map(u => h.map(k => `"${String(u[k] ?? "").replace(/"/g, '""')}"`).join(","))].join("\n");
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "chattranslate-users.csv"; a.click(); };
+  $("#al").onclick = async e => { const b = e.target.closest("[data-blk]"); if (!b) return;
+    try { await B.setBlocked(b.dataset.blk, b.dataset.b === "1"); toast(T("save") + " ✓"); renderAdmin(); } catch (x) { toast(x.message || T("error")); } };
+}
+
 /* ---------- הפעלה ---------- */
 function rerender() {
   if (!me) return;
   if (view !== "chat" && view !== "f2f") B.leaveTyping();
   ({ home: renderHome, chat: () => cur ? renderChat() : renderHome(), settings: renderSettings, help: renderHelp, phrases: renderPhrases,
-     broadcast: renderBroadcast, docs: renderDocs, cam: renderCam, scan: renderScan, f2f: renderF2F }[view] || renderHome)();
+     broadcast: renderBroadcast, docs: renderDocs, cam: renderCam, scan: renderScan, f2f: renderF2F, admin: renderAdmin }[view] || renderHome)();
 }
 (async function boot() {
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
   navigator.serviceWorker?.addEventListener("message", e => { if (e.data?.chat && me) openChat(e.data.chat); });
   speechSynthesis?.getVoices?.();
   const q = new URLSearchParams(location.search); if (q.get("add")) ls.set("pending_add", q.get("add"));
-  await setUiLang(deviceLang());
+  await setUiLang(ls.get("ui_pick", null) || deviceLang());
   $("#app").innerHTML = `<div class="center"><div style="text-align:center"><span class="spin"></span></div></div>`;
   try { const u = await B.user(); if (!u) return renderLogin(); await afterLogin(u.email); }
   catch (e) { console.error(e); renderLogin(); }
