@@ -17,6 +17,12 @@ window.langName = c => (LANGS.find(l => l[0] === c) || [c, c])[1];
 
 window.S = {};
 S.en = {
+  online:"Online", lastSeenAt:"Last seen {t}", groupsTab:"Groups", noGroups:"No groups yet",
+  today:"Today", yesterday:"Yesterday", fileFromFolders:"File from folders", file:"File", tooBig:"File is too big (max 50MB)", reply:"Reply", forward:"Forward", share:"Share",
+  msgGone:"Message not available", groupInfo:"Group info", contactInfo:"Chat info", pinChat:"Pin chat to top", unpinChat:"Unpin chat", chatSettingsSub:"Contact name, chat topic, fixed words",
+  disappearing:"Disappearing messages", disappearingSub:"Messages are deleted after the time you choose", off:"Off", h24:"24 hours", d7:"7 days", d90:"90 days",
+  media:"Media", docsTab:"Files", links:"Links", nothingYet:"Nothing here yet", membersTitle:"Members", clearChat:"Clear chat", clearSub:"All messages in this chat will be removed from your screen. The other side keeps them.",
+  markRead:"Mark as read", profilePic:"Tap to change profile picture",
   trFailed:"Translation failed", retry:"Try again", contactName:"Contact name", contactNamePh:"How do you want to save them?", saveAndChat:"Save & start chat",
   notJoined:"not on ChatTranslate yet", inviteSms:"Invite by SMS", langSub:"Everything — the app and all your chats — will switch to this language",
   cancel:"Cancel", micError:"Can't use the microphone. Allow microphone access in the browser.", tooShort:"Too short — tap the mic, speak, then tap send",
@@ -66,7 +72,12 @@ S.en = {
   helpHtml:`<h3>What is ChatTranslate?</h3><p>A chat where everyone writes and reads in their own language. You write in your language — the other side sees it in theirs, and the other way around.</p>
 <h3>Getting started</h3><p>Log in with your email: you get an email with a link, tap it, then enter your name, phone number and language.</p>
 <h3>Starting a chat</h3><p>Press <b>+</b>, type a name for the contact (how you want to remember them) and a phone number, or scan the other person's QR code. If they are not registered yet, you can send them an invite by WhatsApp or email. When opening a chat you may write in one sentence what it is about — it makes the translation more accurate.</p>
+<h3>Chats and groups</h3><p>Two buttons on the main screen: "Chats" (one on one) and "Groups". A green dot = online now. Inside a chat you see "Online" or "Last seen" at the top.</p>
 <h3>In a chat</h3><p>Tap a message to: see the original, hear it read aloud, press <b>Didn't understand</b> for simpler words, save the phrase, pin it, or copy it. ✓ = sent, ✓✓ blue = read.</p>
+<h3>Reactions, reply, forward, share</h3><p>Tap a message for reactions (👍 ❤️ 😂 and more) and buttons: reply, forward to another chat, and share to WhatsApp or any app. You can also swipe a message sideways to reply.</p>
+<h3>Chat info</h3><p>Tap the name or picture at the top of a chat: pin the chat to the top, disappearing messages, all media, files and links, and clear chat. Long-press a chat in the list for a quick menu.</p>
+<h3>Profile picture</h3><p>In Settings — tap the circle at the top.</p>
+<h3>Files</h3><p>📎 → "File from folders" sends any file (up to 50MB).</p>
 <h3>Photos</h3><p>Tap a photo to open it full screen. Zoom with two fingers or a double tap, and download it.</p>
 <h3>Changing language</h3><p>The 🌐 button at the top. After switching, the whole app and all chats — including history and recordings — show in the new language.</p>
 <h3>Attach button (📎)</h3><p>Photo, translate a photo (text in the picture gets translated), location, and task — the other side can mark it as done.</p>
@@ -80,6 +91,12 @@ S.en = {
 };
 
 S.he = {
+  online:"מחובר", lastSeenAt:"נראה לאחרונה {t}", groupsTab:"קבוצות", noGroups:"עדיין אין קבוצות",
+  today:"היום", yesterday:"אתמול", fileFromFolders:"קובץ מהתיקיות", file:"קובץ", tooBig:"הקובץ גדול מדי (עד 50MB)", reply:"השב", forward:"העבר", share:"שתף",
+  msgGone:"ההודעה לא זמינה", groupInfo:"פרטי הקבוצה", contactInfo:"פרטי השיחה", pinChat:"הצמד שיחה למעלה", unpinChat:"בטל הצמדה", chatSettingsSub:"שם איש הקשר, נושא השיחה, מילים קבועות",
+  disappearing:"הודעות נעלמות", disappearingSub:"ההודעות נמחקות אחרי הזמן שתבחר", off:"כבוי", h24:"24 שעות", d7:"7 ימים", d90:"90 ימים",
+  media:"מדיה", docsTab:"קבצים", links:"קישורים", nothingYet:"עדיין אין כאן כלום", membersTitle:"משתתפים", clearChat:"ניקוי הצ'אט", clearSub:"כל ההודעות בשיחה יימחקו מהמסך שלך. אצל הצד השני הן נשארות.",
+  markRead:"סמן כנקרא", profilePic:"לחיצה לשינוי תמונת פרופיל",
   trFailed:"התרגום נכשל", retry:"נסה שוב", contactName:"שם איש הקשר", contactNamePh:"איך לשמור אותו אצלך?", saveAndChat:"שמור והתחל שיחה",
   notJoined:"עוד לא ב-ChatTranslate", inviteSms:"הזמנה ב-SMS", langSub:"הכול — האפליקציה וכל השיחות שלך — יעבור לשפה הזאת",
   cancel:"ביטול", micError:"אין גישה למיקרופון. צריך לאשר גישה למיקרופון בדפדפן.", tooShort:"קצר מדי — לחץ על המיקרופון, דבר, ואז לחץ שליחה",
@@ -129,7 +146,12 @@ S.he = {
   helpHtml:`<h3>מה זה ChatTranslate?</h3><p>צ'אט שבו כל אחד כותב וקורא בשפה שלו. אתה כותב בשפה שלך — הצד השני רואה בשפה שלו, וגם להפך.</p>
 <h3>התחלה</h3><p>נכנסים עם מייל: נשלח אליך מייל עם קישור, לוחצים עליו, ואז ממלאים שם, מספר טלפון ושפה.</p>
 <h3>פתיחת שיחה</h3><p>לוחצים <b>+</b>, כותבים שם לאיש הקשר (איך שאתה רוצה לזכור אותו) ומספר טלפון, או סורקים את קוד ה-QR של הצד השני. אם הוא עוד לא רשום — אפשר לשלוח לו הזמנה בוואטסאפ או במייל. בפתיחת שיחה אפשר לכתוב במשפט על מה היא — זה משפר את התרגום.</p>
+<h3>שיחות וקבוצות</h3><p>במסך הראשי שני כפתורים: "שיחות" (אחד על אחד) ו"קבוצות". נקודה ירוקה ליד תמונה = מחובר עכשיו. בתוך שיחה רואים למעלה "מחובר" או "נראה לאחרונה".</p>
 <h3>בתוך שיחה</h3><p>לחיצה על הודעה: הצגת המקור, השמעה בקול, <b>לא הבנתי</b> — הסבר במילים פשוטות, שמירת ביטוי, הצמדה והעתקה. ✓ = נשלח, ✓✓ כחול = נקרא.</p>
+<h3>תגובות, תשובה, העברה ושיתוף</h3><p>לחיצה על הודעה פותחת שורת תגובות (👍 ❤️ 😂 ועוד) וכפתורים: השב, העבר לשיחה אחרת, ושתף לוואטסאפ או לכל אפליקציה. אפשר גם להחליק הודעה הצידה כדי לענות עליה.</p>
+<h3>פרטי שיחה</h3><p>לחיצה על השם או התמונה למעלה בשיחה: הצמדת השיחה לראש הרשימה, הודעות נעלמות, כל המדיה, הקבצים והקישורים, וניקוי הצ'אט. לחיצה ארוכה על שיחה ברשימה פותחת תפריט מהיר.</p>
+<h3>תמונת פרופיל</h3><p>בהגדרות — לחיצה על העיגול למעלה.</p>
+<h3>קבצים</h3><p>בכפתור 📎 ← "קובץ מהתיקיות" אפשר לשלוח כל קובץ (עד 50MB).</p>
 <h3>תמונות</h3><p>לחיצה על תמונה פותחת אותה על כל המסך. אפשר להגדיל עם שתי אצבעות או לחיצה כפולה, ולהוריד.</p>
 <h3>החלפת שפה</h3><p>כפתור 🌐 למעלה. אחרי ההחלפה כל האפליקציה וכל השיחות — כולל ההיסטוריה וההקלטות — מוצגות בשפה החדשה.</p>
 <h3>כפתור הצירוף (📎)</h3><p>תמונה, תרגום מתמונה (הטקסט שבתמונה מתורגם), מיקום, ומשימה — הצד השני יכול לסמן שבוצעה.</p>

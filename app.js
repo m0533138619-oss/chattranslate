@@ -47,15 +47,15 @@ function RealBackend() {
     async openGroup(title, members, ctx) { return ok(await sb.rpc("open_group", { title, members, ctx: ctx || "" })); },
     async openSelf() { return ok(await sb.rpc("open_self")); },
     async listChats() {
-      const mine = ok(await sb.from("chat_members").select("chat_id,last_read_at,chats(*)").eq("user_id", uid));
+      const mine = ok(await sb.from("chat_members").select("chat_id,last_read_at,pinned,cleared_at,chats(*)").eq("user_id", uid));
       const ids = mine.map(m => m.chat_id);
       if (!ids.length) return [];
-      const all = ok(await sb.from("chat_members").select("chat_id,user_id,last_read_at,profiles(id,name,lang,phone,email)").in("chat_id", ids));
+      const all = ok(await sb.from("chat_members").select("chat_id,user_id,last_read_at,profiles(id,name,lang,phone,email,avatar,last_seen)").in("chat_id", ids));
       return Promise.all(mine.map(async m => {
         const last = ok(await sb.from("messages").select("*").eq("chat_id", m.chat_id).order("created_at", { ascending: false }).limit(1))[0] || null;
         const { count } = await sb.from("messages").select("id", { count: "exact", head: true })
           .eq("chat_id", m.chat_id).neq("sender_id", uid).gt("created_at", m.last_read_at);
-        return { ...m.chats, my_last_read: m.last_read_at, last, unread: count || 0,
+        return { ...m.chats, my_last_read: m.last_read_at, my_pinned: m.pinned, my_cleared: m.cleared_at, last, unread: count || 0,
           members: all.filter(x => x.chat_id === m.chat_id).map(x => ({ user_id: x.user_id, last_read_at: x.last_read_at, ...x.profiles })) };
       }));
     },
@@ -89,6 +89,14 @@ function RealBackend() {
       const { data, error } = await Promise.race([call, to]);
       if (error) throw error; if (data?.error) throw new Error(data.error); return data;
     },
+    async react(mid, e) { return ok(await sb.rpc("react", { mid, e })); },
+    presence(cb) {
+      const ch = sb.channel("online", { config: { presence: { key: uid } } });
+      ch.on("presence", { event: "sync" }, () => cb(new Set(Object.keys(ch.presenceState())))).subscribe(async st => { if (st === "SUBSCRIBED") await ch.track({ at: Date.now() }); });
+    },
+    async lastSeen(id) { const { data } = await sb.from("profiles").select("last_seen").eq("id", id).maybeSingle(); return data?.last_seen; },
+    async purge(c) { await sb.rpc("purge_expired", { c }); },
+    async setMember(chatId, patch) { ok(await sb.from("chat_members").update(patch).eq("chat_id", chatId).eq("user_id", uid)); },
     async listContacts() { return ok(await sb.from("contacts").select("*").eq("owner", uid).order("name")); },
     async saveContact(c) { return ok(await sb.from("contacts").upsert({ ...c, owner: uid }).select().single()); },
     async deleteContact(phone) { ok(await sb.from("contacts").delete().eq("owner", uid).eq("phone", phone)); },
@@ -127,7 +135,7 @@ function DemoBackend() {
       const myLang = db.profiles.me?.lang || "he";
       const m = { id: rid(), chat_id: chatId, sender_id: other.user_id, kind: "text", text: other.user_id === "u2" ? "ได้ครับ เข้าใจแล้ว" : "Хорошо, понял",
         src_lang: db.profiles[other.user_id].lang, translations: { [myLang]: myLang === "he" ? "בסדר, הבנתי (תרגום לדוגמה)" : "OK, got it (sample translation)" }, meta: {}, created_at: now() };
-      db.messages.push(m); c.last_message_at = m.created_at; save(); H?.msg(m, "INSERT");
+      db.messages.push(m); c.last_message_at = m.created_at; save(); H?.msg({ ...m }, "INSERT");
     }, 2200);
   };
   return {
@@ -151,16 +159,16 @@ function DemoBackend() {
       return db.chats.filter(c => db.members.some(m => m.chat_id === c.id && m.user_id === myId)).map(c => {
         const mine = db.members.find(m => m.chat_id === c.id && m.user_id === myId);
         const msgs = db.messages.filter(m => m.chat_id === c.id);
-        return { ...c, my_last_read: mine.last_read_at, last: msgs[msgs.length - 1] || null,
+        return { ...c, my_last_read: mine.last_read_at, my_pinned: !!mine.pinned, my_cleared: mine.cleared_at || null, last: msgs[msgs.length - 1] || null,
           unread: msgs.filter(m => m.sender_id !== myId && m.created_at > mine.last_read_at).length,
           members: db.members.filter(m => m.chat_id === c.id).map(m => ({ user_id: m.user_id, last_read_at: m.last_read_at, ...db.profiles[m.user_id] })) };
       });
     },
     async updateChat(id, patch) { const c = db.chats.find(x => x.id === id); Object.assign(c, patch); save(); H?.chat(c); },
-    async listMessages(chatId) { return db.messages.filter(m => m.chat_id === chatId); },
+    async listMessages(chatId) { return db.messages.filter(m => m.chat_id === chatId).map(m => ({ ...m })); },
     async sendMessage(row) { const m = { id: rid(), created_at: now(), meta: {}, translations: {}, ...row, sender_id: myId };
-      db.messages.push(m); const c = db.chats.find(x => x.id === m.chat_id); c.last_message_at = m.created_at; save(); setTimeout(() => H?.msg(m, "INSERT")); autoReply(m.chat_id); return m; },
-    async updateMessage(id, patch) { const m = db.messages.find(x => x.id === id); Object.assign(m, patch); save(); H?.msg(m, "UPDATE"); },
+      db.messages.push(m); const c = db.chats.find(x => x.id === m.chat_id); c.last_message_at = m.created_at; save(); setTimeout(() => H?.msg({ ...m }, "INSERT")); autoReply(m.chat_id); return m; },
+    async updateMessage(id, patch) { const m = db.messages.find(x => x.id === id); Object.assign(m, patch); save(); H?.msg({ ...m }, "UPDATE"); },
     async markRead(chatId) { const m = db.members.find(x => x.chat_id === chatId && x.user_id === myId); if (m) { m.last_read_at = now(); save(); } },
     async upload(blob) { return new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); }); },
     subscribe(h) { H = h; },
@@ -180,6 +188,9 @@ function DemoBackend() {
     async savePush() {},
     async touch() {}, async isAdmin() { return true; },
     async listContacts() { return db.contacts || []; },
+    async react(mid, e) { const m = db.messages.find(x => x.id === mid); m.reactions = { ...(m.reactions || {}) }; if (m.reactions[myId] === e || !e) delete m.reactions[myId]; else m.reactions[myId] = e; save(); H?.msg({ ...m }, "UPDATE"); return m.reactions; },
+    async purge() {}, presence(cb) { cb(new Set(["u2"])); }, async lastSeen() { return new Date(Date.now() - 3600e3).toISOString(); },
+    async setMember(chatId, patch) { const m = db.members.find(x => x.chat_id === chatId && x.user_id === myId); Object.assign(m, patch); save(); },
     async saveContact(c) { db.contacts = (db.contacts || []).filter(x => x.phone !== c.phone); db.contacts.push(c); save(); return c; },
     async deleteContact(phone) { db.contacts = (db.contacts || []).filter(x => x.phone !== phone); save(); },
     async adminStats() { return { users: 3, users_today: 1, active_today: 2, active_week: 3, blocked: 0, chats: db.chats.filter(c => c.kind !== "self").length, groups: 0,
@@ -196,7 +207,7 @@ const B = DEMO ? DemoBackend() : RealBackend();
 
 /* ---------- מצב ---------- */
 let me = null, chats = [], cur = null, msgs = [], view = "home";
-const st = { showOrig: new Set(), open: null, simple: {}, typing: null, search: "", homeSearch: "", busy: false, aiQ: new Set(), trFail: new Set(), blobs: {} };
+const st = { online: new Set(), seg: "direct", showOrig: new Set(), open: null, simple: {}, typing: null, search: "", homeSearch: "", busy: false, aiQ: new Set(), trFail: new Set(), blobs: {} };
 let installEvt = null;
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; });
 
@@ -217,8 +228,9 @@ const ICON = {
 const demoBar = () => DEMO ? `<div class="demo">${esc(T("demo"))}</div>` : "";
 const initial = n => (n || "?").trim().charAt(0).toUpperCase();
 const fmtTime = iso => new Date(iso).toLocaleTimeString(uiLang, { hour: "2-digit", minute: "2-digit" });
-const fmtDay = iso => { const d = new Date(iso), t = new Date(); if (d.toDateString() === t.toDateString()) return "";
-  return d.toLocaleDateString(uiLang, { day: "numeric", month: "short" }); };
+const fmtDay = iso => { const d = new Date(iso), t = new Date(); if (d.toDateString() === t.toDateString()) return T("today");
+  const y = new Date(t); y.setDate(t.getDate() - 1); if (d.toDateString() === y.toDateString()) return T("yesterday");
+  return d.toLocaleDateString(uiLang, { weekday: "long", day: "numeric", month: "long", year: d.getFullYear() === t.getFullYear() ? undefined : "numeric" }); };
 const langSelect = (id, val) => `<select class="in" id="${id}">${LANGS.map(([c, n]) => `<option value="${c}" ${c === val ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>`;
 const blobB64 = blob => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(",")[1]); fr.readAsDataURL(blob); });
 function speak(text, lang) {
@@ -243,6 +255,12 @@ const nameOf = u => { if (!u) return "?"; const k = contacts.find(x => (x.user_i
   return k?.name || u.name || "?"; };
 const chatTitle = c => c.kind === "self" ? T("selfChat") : c.kind === "group" ? (c.title || T("newGroup")) : nameOf(others(c)[0]);
 const AVC = [["#7c3aed", "#db2777"], ["#2563eb", "#06b6d4"], ["#059669", "#84cc16"], ["#ea580c", "#facc15"], ["#db2777", "#f97316"], ["#0891b2", "#6366f1"], ["#4f46e5", "#a855f7"]];
+const avatarOf = c => c.kind === "direct" ? others(c)[0]?.avatar : c.kind === "self" ? null : c.avatar;
+function avHtml(c, cls = "av", extra = "") { const t = chatTitle(c), src = avatarOf(c);
+  if (src) return `<div class="${cls}" style="padding:0;overflow:hidden;${extra}"><img src="${esc(src)}" alt="" style="width:100%;height:100%;object-fit:cover"></div>`;
+  if (c.kind === "self") return `<div class="${cls} self" style="${extra}">文</div>`;
+  if (c.kind === "group") return `<div class="${cls}" style="background:linear-gradient(135deg,#0ea5e9,#22c55e);${extra}">👥</div>`;
+  return `<div class="${cls}" style="${avStyle(t)};${extra}">${esc(initial(t))}</div>`; }
 const avStyle = n => { let h = 0; for (const ch of String(n || "")) h = (h * 31 + ch.charCodeAt(0)) >>> 0; const [a, b] = AVC[h % AVC.length]; return `background:linear-gradient(135deg,${a},${b})`; };
 const targetLangs = c => c.kind === "self" ? [c.self_target_lang || "en"] : [...new Set(others(c).map(m => m.lang).filter(Boolean))];
 function msgText(m, c, lang = me.lang) {
@@ -256,7 +274,8 @@ const previewText = (m, c) => { if (!m) return ""; const ic = { voice: "🎤 ", 
 async function loadChats() { try { [chats, contacts] = await Promise.all([B.listChats(), B.listContacts().catch(() => contacts)]); } catch (e) { console.error(e); } }
 async function openChat(id, highlight) {
   await loadChats(); cur = chats.find(c => c.id === id); if (!cur) return;
-  msgs = await B.listMessages(id); st.open = null; st.search = ""; st.highlight = highlight || null;
+  await B.purge(id).catch(() => {});
+  msgs = (await B.listMessages(id)).filter(m => !cur.my_cleared || m.created_at > cur.my_cleared); st.open = null; st.reply = null; st.search = ""; st.highlight = highlight || null;
   B.joinTyping(id, u => { st.typing = u; renderHeaderSub(); clearTimeout(st.tt); st.tt = setTimeout(() => { st.typing = null; renderHeaderSub(); }, 3000); });
   B.markRead(id).catch(() => {});
   nav("chat");
@@ -330,6 +349,10 @@ function deviceInfo() {
 async function startApp() {
   B.subscribe({ msg: onMsg, member: onMember, chat: onChat });
   B.touch(deviceInfo()).catch(() => {});
+  B.presence(set => { st.online = set; if (view === "chat") renderHeaderSub(); if (view === "home") document.querySelectorAll("[data-c]").forEach(r => { const c = chats.find(x => x.id === r.dataset.c);
+    r.querySelector(".av")?.classList.toggle("on", !!(c && c.kind === "direct" && set.has(others(c)[0]?.user_id))); }); });
+  setInterval(() => { if (!document.hidden) B.touch({}).catch(() => {}); }, 60000);
+  document.addEventListener("visibilitychange", () => B.touch({}).catch(() => {}));
   me.isAdmin = await B.isAdmin().catch(() => false);
   await loadChats();
   history.replaceState({ v: "home" }, ""); view = "home"; rerender();
@@ -352,36 +375,55 @@ function bindNav() {
 }
 function renderHome() {
   if (st.tab === "tools") return renderTools();
-  const list = chats.filter(c => c.kind !== "self").sort((a, b) => (b.last_message_at || "").localeCompare(a.last_message_at || ""));
+  const list = chats.filter(c => c.kind !== "self").sort((a, b) => (b.my_pinned - a.my_pinned) || (b.last_message_at || "").localeCompare(a.last_message_at || ""));
   const q = st.homeSearch.toLowerCase();
-  const shown = q ? list.filter(c => chatTitle(c).toLowerCase().includes(q)) : list;
-  const unread = list.reduce((n, c) => n + (c.unread || 0), 0);
+  const seg = st.seg || "direct";
+  const segList = list.filter(c => seg === "group" ? c.kind === "group" : c.kind !== "group");
+  const shown = q ? segList.filter(c => chatTitle(c).toLowerCase().includes(q)) : segList;
+  const unreadOf = k => list.filter(c => (k === "group") === (c.kind === "group")).reduce((n, c) => n + (c.unread || 0), 0);
   $("#app").innerHTML = `${demoBar()}${me.blocked ? `<div class="demo" style="background:#ffd6d6;color:#8a0000">${esc(T("blockedMsg"))}</div>` : ""}
     <header class="hero2">
       <div class="hrow"><div class="logo2"><img src="icon-192.png" alt=""></div>
         <div class="grow"><div class="hi">${esc(T("hello", { name: me.name }))}</div><div class="brand">ChatTranslate</div></div>
         <button class="pill" id="hl1">🌐 ${esc(langName(me.lang))}</button></div>
       <div class="sbox">${ICON.search}<input id="hq" placeholder="${esc(T("searchChats"))}" value="${esc(st.homeSearch)}"></div>
-      <div class="stats"><span>💬 ${list.length} ${esc(T("chats"))}</span>${unread ? `<span class="hot">● ${unread} ${esc(T("newMsgs"))}</span>` : ""}</div>
+      <div class="seg">${[["direct", "💬 " + T("tabChats")], ["group", "👥 " + T("groupsTab")]].map(([k, l]) => `<button data-seg="${k}" class="${seg === k ? "on" : ""}">${esc(l)}${unreadOf(k) ? ` <b>${unreadOf(k)}</b>` : ""}</button>`).join("")}</div>
     </header>
     <div class="scroll list" id="hl">
       ${shown.map((c, i) => `<div class="row card" data-c="${c.id}" style="animation-delay:${Math.min(i, 12) * 35}ms">
-        <div class="av" style="${c.kind === "group" ? "background:linear-gradient(135deg,#0ea5e9,#22c55e)" : avStyle(chatTitle(c))}">${c.kind === "group" ? "👥" : esc(initial(chatTitle(c)))}</div><div class="grow">
-        <div class="t1"><span class="nm">${esc(chatTitle(c))}</span><small>${c.last ? fmtTime(c.last.created_at) : ""}</small></div>
+        ${avHtml(c, "av" + (c.kind === "direct" && st.online.has(others(c)[0]?.user_id) ? " on" : ""))}<div class="grow">
+        <div class="t1"><span class="nm">${esc(chatTitle(c))}</span><small>${c.my_pinned ? "📌 " : ""}${c.last ? (fmtDay(c.last.created_at) === T("today") ? fmtTime(c.last.created_at) : fmtDay(c.last.created_at)) : ""}</small></div>
         <div class="t2"><span class="pv">${esc(previewText(c.last, c)) || `<i>${esc(T("noMsgs"))}</i>`}</span>${c.unread ? `<span class="badge">${c.unread}</span>` : c.kind === "direct" ? `<span class="lang">${esc(langName(others(c)[0]?.lang))}</span>` : ""}</div></div></div>`).join("")}
+      ${!shown.length && seg === "group" && !q ? `<div class="emptybig"><h3>👥 ${esc(T("noGroups"))}</h3><button class="btn grad" id="e2">＋ ${esc(T("newGroup"))}</button></div>` : ""}
       ${!list.length ? `<div class="emptybig"><div class="bubbles"><span>שלום</span><span>Hello</span><span>สวัสดี</span><span>Привет</span><span>مرحبا</span><span>你好</span></div>
         <h3>${esc(T("emptyTitle"))}</h3><p>${esc(T("noChats"))}</p><button class="btn grad" id="e1">＋ ${esc(T("newChat"))}</button></div>` : ""}
       <div id="sres"></div><div style="height:90px"></div>
     </div><button class="fab" id="fab" aria-label="${esc(T("newChat"))}">＋</button>${bottomNav("chats")}`;
   bindNav();
   $("#hl1").onclick = langSheet;
-  $("#fab").onclick = newChatSheet; $("#e1") && ($("#e1").onclick = newChatSheet);
-  $("#hl").onclick = async e => { const r = e.target.closest("[data-c],[data-m]"); if (!r) return;
+  document.querySelector(".seg").onclick = e => { const b = e.target.closest("[data-seg]"); if (b) { st.seg = b.dataset.seg; rerender(); } };
+  $("#fab").onclick = () => seg === "group" ? newGroupSheet() : newChatSheet(); $("#e1") && ($("#e1").onclick = newChatSheet); $("#e2") && ($("#e2").onclick = newGroupSheet);
+  let lp = null; const hlEl = $("#hl");
+  hlEl.addEventListener("contextmenu", e => { const r = e.target.closest("[data-c]"); if (r) { e.preventDefault(); rowMenu(r.dataset.c); } });
+  hlEl.addEventListener("touchstart", e => { const r = e.target.closest("[data-c]"); if (!r) return; lp = setTimeout(() => { lp = "done"; navigator.vibrate?.(20); rowMenu(r.dataset.c); }, 550); }, { passive: true });
+  ["touchend", "touchmove"].forEach(ev => hlEl.addEventListener(ev, () => { if (lp && lp !== "done") clearTimeout(lp); setTimeout(() => lp = null, 50); }, { passive: true }));
+  $("#hl").onclick = async e => { if (lp === "done") return; const r = e.target.closest("[data-c],[data-m]"); if (!r) return;
     if (r.dataset.m) return openChat(r.dataset.mc, r.dataset.m);
     openChat(r.dataset.c); };
   const hq = $("#hq"); hq.oninput = () => { st.homeSearch = hq.value; clearTimeout(st.hst); st.hst = setTimeout(homeSearch, 400);
       const pos = hq.selectionStart; rerender(); const n = $("#hq"); n.focus(); n.setSelectionRange(pos, pos); };
   if (st.homeSearch.length > 1) homeSearch(true);
+}
+function rowMenu(id) {
+  const c = chats.find(x => x.id === id); if (!c) return;
+  sheet(`<h2>${esc(chatTitle(c))}</h2><div class="menu">
+    <button data-k="pin"><span class="e">📌</span>${esc(c.my_pinned ? T("unpinChat") : T("pinChat"))}</button>
+    <button data-k="info"><span class="e">ℹ️</span>${esc(T("contactInfo"))}</button>
+    <button data-k="read"><span class="e">✓✓</span>${esc(T("markRead"))}</button></div>`, o => o.onclick = async e => {
+    const b = e.target.closest("[data-k]"); if (!b) return; closeSheet(); const k = b.dataset.k;
+    if (k === "pin") { c.my_pinned = !c.my_pinned; rerender(); await B.setMember(c.id, { pinned: c.my_pinned }).catch(() => {}); }
+    if (k === "info") { await openChat(c.id); nav("info"); }
+    if (k === "read") { c.unread = 0; rerender(); await B.markRead(c.id).catch(() => {}); } });
 }
 function renderTools() {
   const tools = [["cam", "📷", T("liveCam"), T("liveCamSub"), "#7c3aed,#db2777"], ["docs", "📄", T("docs"), T("docsSub"), "#2563eb,#06b6d4"],
@@ -500,15 +542,18 @@ function renderChat() {
   const c = cur, self = c.kind === "self";
   $("#app").innerHTML = `${demoBar()}<div class="top">
     <button class="ib" id="cb">${ICON.back}</button>
-    <div class="av ${self ? "self" : ""}" style="width:38px;height:38px;font-size:16px">${self ? "文" : c.kind === "group" ? "👥" : esc(initial(chatTitle(c)))}</div>
-    <div class="grow"><h1 style="font-size:17px">${esc(chatTitle(c))}</h1><div class="sub" id="csub"></div></div>
+    <div class="hdr" id="hdr">${avHtml(c, "av", "width:40px;height:40px;font-size:16px;border-radius:14px")}
+    <div class="grow"><h1 style="font-size:17px">${esc(chatTitle(c))}</h1><div class="sub" id="csub"></div></div></div>
     <button class="ib" id="cm">${ICON.menu}</button></div>
     ${st.searchOpen ? `<div class="searchbar"><input class="in" id="cq" placeholder="${esc(T("searchIn"))}" value="${esc(st.search)}"><button class="ib" id="cqx" style="color:var(--mut)">✕</button></div>` : ""}
     <div id="pin"></div><div class="msgs" id="ms"></div>
-    <div class="comp"><button class="ib" id="att">${ICON.clip}</button>
+    <div id="rbar"></div><div class="comp"><button class="ib" id="att">${ICON.clip}</button>
       <div class="box"><textarea id="tx" rows="1" placeholder="${esc(T("typeMsg"))}"></textarea></div>
       <button class="send" id="sd">${ICON.mic}</button></div>
-    <input type="file" id="fimg" accept="image/*" hidden><input type="file" id="fcam" accept="image/*" capture="environment" hidden>`;
+    <input type="file" id="fimg" accept="image/*" hidden><input type="file" id="fcam" accept="image/*" capture="environment" hidden><input type="file" id="ffile" multiple hidden>`;
+  $("#hdr").onclick = e => { if (e.target.closest("select")) return; nav("info"); };
+  $("#ffile").onchange = e => { [...e.target.files].forEach(f => f.type.startsWith("image/") ? sendImage(f, false) : sendFile(f)); e.target.value = ""; };
+  bindSwipe($("#ms")); renderReplyBar();
   renderHeaderSub(); renderPin(); renderMsgs(true);
   $("#cb").onclick = () => history.back();
   $("#cm").onclick = chatMenu;
@@ -531,7 +576,10 @@ function renderHeaderSub() {
   if (cur.kind === "self") { el.innerHTML = `<span class="selbar">${esc(T("targetLang"))} <select id="tl">${LANGS.map(([c, n]) => `<option value="${c}" ${c === cur.self_target_lang ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></span>`;
     $("#tl").onchange = async e => { cur.self_target_lang = e.target.value; await B.updateChat(cur.id, { self_target_lang: e.target.value }); renderMsgs(); }; return; }
   if (cur.kind === "group") { el.textContent = T("members", { n: cur.members.length }); return; }
-  const o = others(cur)[0]; el.textContent = langName(o?.lang);
+  const o = others(cur)[0]; if (!o) return;
+  if (st.online.has(o.user_id)) { el.innerHTML = `<span class="onl">● ${esc(T("online"))}</span> · ${esc(langName(o.lang))}`; return; }
+  const ls0 = o.last_seen; el.textContent = (ls0 ? T("lastSeenAt", { t: (fmtDay(ls0) === T("today") ? "" : fmtDay(ls0) + " ") + fmtTime(ls0) }) + " · " : "") + langName(o.lang);
+  if (!st.lsFetched?.[o.user_id]) { st.lsFetched = { ...(st.lsFetched || {}), [o.user_id]: 1 }; B.lastSeen(o.user_id).then(v => { if (v) { o.last_seen = v; renderHeaderSub(); } }).catch(() => {}); }
 }
 function renderPin() {
   const el = $("#pin"); if (!el) return; const m = msgs.find(x => x.id === cur.pinned_message_id);
@@ -551,6 +599,10 @@ function bubble(m) {
     : `<span class="typingdots"><i></i><i></i><i></i></span> <span class="mut">${esc(T("translating"))}</span>`;
   const showOrig = self || (!mine && st.showOrig.has(m.id));
   let body = "";
+  if (m.reply_to) { const q = msgs.find(x => x.id === m.reply_to);
+    body += `<div class="quote" data-goto="${m.reply_to}"><b>${esc(q ? (q.sender_id === me.id ? T("you") : nameOf(c.members.find(x => x.user_id === q.sender_id))) : "")}</b><div>${esc(q ? quoteText(q) : T("msgGone"))}</div></div>`; }
+  if (m.kind === "file") { const f = m.meta || {};
+    body += `<a class="filecard" href="${esc(m.media_url)}" target="_blank" rel="noopener" download="${esc(f.name || "file")}"><span class="fi">${fileIcon(f.name)}</span><span class="grow"><b>${esc(f.name || T("file"))}</b><small>${fmtSize(f.size)}</small></span><span>⬇</span></a>`; }
   if (m.kind === "image") body += `<img src="${esc(m.media_url)}" loading="lazy" alt="" data-view="${esc(m.media_url)}">`;
   if (m.kind === "voice") { body += `<audio controls preload="metadata" src="${esc(m.media_url)}"></audio>`;
     if (!m.text && m.meta?.tx === "pending") body += `<div class="mut" style="margin-top:4px"><span class="typingdots"><i></i><i></i><i></i></span> ${esc(T("transcribing"))}</div>`;
@@ -566,7 +618,8 @@ function bubble(m) {
   const ocr = m.meta?.ocr?.[me.lang]; if (ocr) body += `<div class="simple">🔤 ${esc(ocr)}</div>`;
   if (st.simple[m.id]) body += `<div class="simple">💡 ${esc(st.simple[m.id])}</div>`;
   if (st.open === m.id) {
-    const a = [];
+    body += `<div class="rxpick">${["👍", "❤️", "😂", "😮", "😢", "🙏"].map(e => `<button data-rx="${e}" data-id="${m.id}">${e}</button>`).join("")}</div>`;
+    const a = [["reply", "↩ " + T("reply")], ["fwd", "➡️ " + T("forward")], ["share", "📤 " + T("share")]];
     if (!mine && !self && m.text) a.push(["orig", st.showOrig.has(m.id) ? T("hideOriginal") : T("showOriginal")], ["simple", T("notUnderstood")]);
     if (main || m.text) a.push(["listen", "🔊 " + T("listen")]);
     if (m.kind === "image" && !ocr) a.push(["ocr", T("trImage")]);
@@ -575,6 +628,8 @@ function bubble(m) {
     a.push(["copy", T("copy")]);
     body += `<div class="acts">${a.map(([k, l]) => `<button data-act="${k}" data-id="${m.id}">${esc(l)}</button>`).join("")}</div>`;
   }
+  const rx = Object.entries(m.reactions || {}); if (rx.length) { const cnt = {}; rx.forEach(([, e]) => cnt[e] = (cnt[e] || 0) + 1);
+    body += `<div class="rxs">${Object.entries(cnt).map(([e, n]) => `<span class="${(m.reactions || {})[me.id] === e ? "mine" : ""}" data-rx="${e}" data-id="${m.id}">${e}${n > 1 ? " " + n : ""}</span>`).join("")}</div>`; }
   const ticks = mine && !self ? `<span class="ticks ${isRead(m) ? "read" : ""}">${isRead(m) ? "✓✓" : "✓"}</span>` : "";
   return `<div class="b ${mine ? "me" : "them"} ${st.highlight === m.id ? "hl" : ""}" data-mid="${m.id}" id="m-${m.id}">${who}${body}<div class="meta">${fmtTime(m.created_at)} ${ticks}</div></div>`;
 }
@@ -588,6 +643,10 @@ function renderMsgs(toBottom) {
   else if (toBottom || atBottom) box.scrollTop = box.scrollHeight;
 }
 async function msgClick(e) {
+  const rxe = e.target.closest("[data-rx]"); if (rxe) { const m = msgs.find(x => x.id === rxe.dataset.id); const em = rxe.dataset.rx;
+    const r = { ...(m.reactions || {}) }; if (r[me.id] === em) delete r[me.id]; else r[me.id] = em; m.reactions = r; st.open = null; renderMsgs();
+    try { m.reactions = await B.react(m.id, em) || r; } catch (x) { console.error(x); } return; }
+  const gq = e.target.closest(".quote[data-goto]"); if (gq) { st.highlight = gq.dataset.goto; renderMsgs(); return; }
   const rt = e.target.closest("[data-retry]"); if (rt) { const m = msgs.find(x => x.id === rt.dataset.retry);
     const self = cur.kind === "self"; const lang = self ? (m.src_lang && m.src_lang !== me.lang ? me.lang : (cur.self_target_lang || "en")) : me.lang;
     st.trFail.delete(m.id + lang); renderMsgs(); return; }
@@ -609,6 +668,9 @@ async function msgClick(e) {
       ls.set("phrases", ph.slice(0, 300)); toast(T("starred")); }
     if (k === "pin") pinMsg(cur.pinned_message_id === m.id ? null : m.id);
     if (k === "copy") { await navigator.clipboard?.writeText(txt).catch(() => {}); toast(T("copied")); }
+    if (k === "reply") { setReply(m); }
+    if (k === "fwd") forwardSheet(m);
+    if (k === "share") shareMsg(m, txt);
     return; }
   if (e.target.closest("audio,a,img")) return;
   const b = e.target.closest("[data-mid]"); if (b) { st.open = st.open === b.dataset.mid ? null : b.dataset.mid; renderMsgs(); }
@@ -670,12 +732,13 @@ function chatSettings() {
 }
 function attachSheet() {
   sheet(`<div class="menu">
+    <button data-k="file"><span class="e">📁</span>${esc(T("fileFromFolders"))}</button>
     <button data-k="img"><span class="e">🖼️</span>${esc(T("photo"))}</button>
     <button data-k="cam"><span class="e">🔤</span>${esc(T("photoTr"))}</button>
     <button data-k="loc"><span class="e">📍</span>${esc(T("location"))}</button>
     ${cur.kind !== "self" ? `<button data-k="task"><span class="e">✅</span>${esc(T("task"))}</button>` : ""}</div>`, o => o.onclick = e => {
     const b = e.target.closest("[data-k]"); if (!b) return; closeSheet(); const k = b.dataset.k;
-    if (k === "img") $("#fimg").click(); if (k === "cam") $("#fcam").click(); if (k === "loc") sendLocation(); if (k === "task") taskSheet(); });
+    if (k === "file") $("#ffile").click(); if (k === "img") $("#fimg").click(); if (k === "cam") $("#fcam").click(); if (k === "loc") sendLocation(); if (k === "task") taskSheet(); });
 }
 function taskSheet() {
   sheet(`<h2>✅ ${esc(T("task"))}</h2><textarea class="in" id="tk" placeholder="${esc(T("taskPh"))}"></textarea><button class="btn" id="tks">${esc(T("send"))}</button>`, () => {
@@ -708,16 +771,17 @@ async function doSend(text, kind = "text") {
   if (kind === "text") { tx.value = ""; tx.style.height = "auto"; }
   await commit();
   async function commit() {
-    try { const m = await B.sendMessage({ chat_id: c.id, kind, text, src_lang: r.src_lang || me.lang, translations: r.translations || {}, meta: r.back ? { back: r.back } : {} });
+    try { const m = await sendMsg({ chat_id: c.id, kind, text, src_lang: r.src_lang || me.lang, translations: r.translations || {}, meta: r.back ? { back: r.back } : {} });
       addMsg(m); } catch (e) { console.error(e); toast(T("error")); if (kind === "text") tx.value = text; }
     st.busy = false; const s = $("#sd"); if (s) s.innerHTML = $("#tx")?.value.trim() ? ICON.send : ICON.mic;
   }
 }
+async function sendMsg(row) { if (st.reply && cur && row.chat_id === cur.id) { row.reply_to = st.reply.id; st.reply = null; renderReplyBar(); } return B.sendMessage(row); }
 function addMsg(m) { if (!cur || m.chat_id !== cur.id) return; const i = msgs.findIndex(x => x.id === m.id); if (i >= 0) msgs[i] = m; else msgs.push(m); renderMsgs(true); }
 async function sendImage(file, translate) {
   if (!file) return; toast(T("loading"));
   try { const img = await shrinkImage(file); const url = await B.upload(img, "jpg");
-    const m = await B.sendMessage({ chat_id: cur.id, kind: "image", text: "", media_url: url, meta: {} }); addMsg(m);
+    const m = await sendMsg({ chat_id: cur.id, kind: "image", text: "", media_url: url, meta: {} }); addMsg(m);
     if (translate) await ocrMessage(msgs.find(x => x.id === m.id) || m);
   } catch (e) { console.error(e); toast(T("error")); }
   $("#fimg").value = $("#fcam").value = "";
@@ -730,7 +794,7 @@ function shrinkImage(file, max = 1600) {
 function sendLocation() {
   if (!navigator.geolocation) return toast(T("error"));
   navigator.geolocation.getCurrentPosition(async p => {
-    const m = await B.sendMessage({ chat_id: cur.id, kind: "location", text: "", meta: { lat: p.coords.latitude, lng: p.coords.longitude } }); addMsg(m);
+    const m = await sendMsg({ chat_id: cur.id, kind: "location", text: "", meta: { lat: p.coords.latitude, lng: p.coords.longitude } }); addMsg(m);
   }, () => toast(T("error")), { enableHighAccuracy: true, timeout: 15000 });
 }
 /* הקלטה קולית */
@@ -773,7 +837,7 @@ async function stopRec(send) {
   const blob = new Blob(R.chunks, { type: R.mime }); const c = cur;
   try {
     const url = await B.upload(blob, R.mime.includes("mp4") ? "m4a" : R.mime.includes("ogg") ? "ogg" : "webm");
-    const m = await B.sendMessage({ chat_id: c.id, kind: "voice", text: "", src_lang: me.lang, translations: {}, media_url: url, meta: { tx: "pending" } });
+    const m = await sendMsg({ chat_id: c.id, kind: "voice", text: "", src_lang: me.lang, translations: {}, media_url: url, meta: { tx: "pending" } });
     st.blobs[m.id] = blob; addMsg(m); transcribe(m, c);
   } catch (e) { console.error(e); toast(T("error")); }
 }
@@ -789,6 +853,106 @@ async function transcribe(m, c) {
     const patch = { text: r.transcript, src_lang: r.src_lang || me.lang, translations: r.translations || {}, meta: { ...(m.meta || {}), tx: "done", back: r.back } };
     Object.assign(m, patch); renderMsgs(); await B.updateMessage(m.id, patch);
   } catch (e) { console.error(e); m.meta = { ...(m.meta || {}), tx: "failed" }; renderMsgs(); B.updateMessage(m.id, { meta: m.meta }).catch(() => {}); }
+}
+
+
+/* ---------- תשובה, העברה, שיתוף, קבצים ---------- */
+const quoteText = q => q.kind === "image" ? "📷 " + T("photo") : q.kind === "voice" && !q.text ? "🎤 " + T("voice") : q.kind === "file" ? "📄 " + (q.meta?.name || T("file")) : q.kind === "location" ? "📍 " + T("location") : (msgText(q, cur) ?? q.text ?? "");
+const fileIcon = n => { const e = String(n || "").split(".").pop().toLowerCase(); return { pdf: "📕", doc: "📘", docx: "📘", xls: "📗", xlsx: "📗", csv: "📗", ppt: "📙", pptx: "📙", zip: "🗜️", rar: "🗜️", mp3: "🎵", wav: "🎵", mp4: "🎬", mov: "🎬", txt: "📄" }[e] || "📄"; };
+const fmtSize = b => !b ? "" : b < 1024 ? b + " B" : b < 1048576 ? (b / 1024).toFixed(0) + " KB" : (b / 1048576).toFixed(1) + " MB";
+async function sendFile(f) {
+  if (f.size > 50 * 1048576) return toast(T("tooBig"));
+  toast(T("loading"));
+  try { const ext = (f.name.split(".").pop() || "bin").slice(0, 8); const url = await B.upload(f, ext);
+    const m = await sendMsg({ chat_id: cur.id, kind: "file", text: "", media_url: url, meta: { name: f.name, size: f.size, mime: f.type } }); addMsg(m);
+  } catch (e) { console.error(e); toast(T("error")); }
+}
+function setReply(m) { st.reply = m; st.open = null; renderMsgs(); renderReplyBar(); $("#tx")?.focus(); }
+function renderReplyBar() { const el = $("#rbar"); if (!el) return; const m = st.reply;
+  el.innerHTML = m ? `<div class="replybar"><div class="grow"><b>${esc(m.sender_id === me.id ? T("you") : nameOf(cur.members.find(x => x.user_id === m.sender_id)))}</b><div>${esc(quoteText(m))}</div></div><button id="rbx">✕</button></div>` : "";
+  $("#rbx") && ($("#rbx").onclick = () => { st.reply = null; renderReplyBar(); }); }
+// החלקה על הודעה ימינה/שמאלה = תשובה
+function bindSwipe(box) {
+  let el = null, x0 = 0, y0 = 0, dx = 0, horiz = null;
+  box.addEventListener("touchstart", e => { el = e.target.closest(".b"); if (!el) return; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; horiz = null; el.style.transition = "none"; }, { passive: true });
+  box.addEventListener("touchmove", e => { if (!el) return; const x = e.touches[0].clientX - x0, y = e.touches[0].clientY - y0;
+    if (horiz === null && (Math.abs(x) > 8 || Math.abs(y) > 8)) horiz = Math.abs(x) > Math.abs(y);
+    if (!horiz) return; dx = Math.max(-90, Math.min(90, x)); el.style.transform = `translateX(${dx}px)`; el.classList.toggle("swiping", Math.abs(dx) > 55); }, { passive: true });
+  box.addEventListener("touchend", () => { if (!el) return; el.style.transition = ""; el.style.transform = ""; el.classList.remove("swiping");
+    if (horiz && Math.abs(dx) > 55) { const m = msgs.find(x => x.id === el.dataset.mid); if (m) { navigator.vibrate?.(15); setReply(m); } } el = null; });
+}
+function forwardSheet(m) {
+  const list = chats.slice().sort((a, b) => (b.last_message_at || "").localeCompare(a.last_message_at || ""));
+  sheet(`<h2>➡️ ${esc(T("forward"))}</h2><p class="s">${esc(quoteText(m))}</p>
+    <div class="clist">${list.map(c => `<label class="pick">${avHtml(c, "av", "width:40px;height:40px;font-size:15px;border-radius:13px")}<span class="grow">${esc(chatTitle(c))}</span><input type="checkbox" value="${c.id}"></label>`).join("")}</div>
+    <button class="btn grad" id="fws">${esc(T("send"))}</button>`, o => {
+    $("#fws").onclick = async () => { const ids = [...o.querySelectorAll("input:checked")].map(i => i.value); if (!ids.length) return; closeSheet(); let n = 0;
+      for (const id of ids) { const c = chats.find(x => x.id === id); if (!c) continue;
+        try { let r = { src_lang: m.src_lang, translations: {} };
+          if (m.text) { const t = c.kind === "self" ? [...new Set([...targetLangs(c), me.lang])] : targetLangs(c);
+            r = await B.ai("translate", { text: m.text, src_hint: m.src_lang || me.lang, targets: t }).catch(() => r); }
+          const nm = await B.sendMessage({ chat_id: id, kind: m.kind, text: m.text || "", src_lang: r.src_lang || m.src_lang || me.lang, translations: r.translations || {},
+            media_url: m.media_url || null, meta: { ...(m.meta || {}), fwd: true, back: undefined } });
+          if (cur && id === cur.id) addMsg(nm); n++; } catch (e) { console.error(e); } }
+      toast(T("sentTo", { n })); };
+  });
+}
+async function shareMsg(m, txt) {
+  const text = m.kind === "location" ? `https://www.google.com/maps?q=${m.meta?.lat},${m.meta?.lng}` : (txt || m.text || "");
+  try {
+    if (m.media_url && navigator.canShare) { const blob = await (await fetch(m.media_url)).blob();
+      const name = m.meta?.name || (m.kind === "image" ? "image.jpg" : m.kind === "voice" ? "voice.webm" : "file");
+      const file = new File([blob], name, { type: blob.type }); if (navigator.canShare({ files: [file] })) return await navigator.share({ files: [file], text });
+    }
+    if (navigator.share) return await navigator.share({ text: text || m.media_url });
+  } catch (e) { if (e.name === "AbortError") return; console.error(e); }
+  window.open(`https://wa.me/?text=${encodeURIComponent(text || m.media_url || "")}`, "_blank");
+}
+
+/* ---------- חלון פרטי שיחה ---------- */
+function renderInfo() {
+  const c = cur; if (!c) return nav("home", false);
+  const o = c.kind === "direct" ? others(c)[0] : null;
+  const imgs = msgs.filter(m => m.kind === "image"), files = msgs.filter(m => m.kind === "file" || m.kind === "voice");
+  const links = msgs.flatMap(m => (String(m.text || "").match(/https?:\/\/[^\s]+/g) || []).map(u => ({ u, m })));
+  const tab = st.infoTab || "media";
+  const dis = [[0, T("off")], [24, T("h24")], [168, T("d7")], [2160, T("d90")]];
+  $("#app").innerHTML = topBar(c.kind === "group" ? T("groupInfo") : T("contactInfo")) + `<div class="scroll info">
+    <div class="ihead">${avHtml(c, "av big")}<h2>${esc(chatTitle(c))}</h2>
+      ${o ? `<div class="mut" dir="ltr">${esc(o.phone || "")}</div><div class="lang" style="display:inline-block;margin-top:6px">🌐 ${esc(langName(o.lang))}</div>` : ""}
+      ${c.kind === "group" ? `<div class="mut">${esc(T("members", { n: c.members.length }))}</div>` : ""}
+      ${c.context ? `<div class="ictx">💬 ${esc(c.context)}</div>` : ""}</div>
+    <div class="iacts"><button data-a="search"><span>🔍</span>${esc(T("search"))}</button><button data-a="sum"><span>📝</span>${esc(T("summary"))}</button><button data-a="f2f"><span>🗣️</span>${esc(T("faceToFace"))}</button></div>
+    <div class="icard">
+      <button class="irow" data-a="pin"><span>📌</span><span class="grow">${esc(c.my_pinned ? T("unpinChat") : T("pinChat"))}</span><span class="tg ${c.my_pinned ? "on" : ""}"></span></button>
+      ${c.kind !== "self" ? `<button class="irow" data-a="set"><span>✏️</span><span class="grow">${esc(T("chatSettings"))}<small>${esc(T("chatSettingsSub"))}</small></span>›</button>` : ""}
+      <div class="irow"><span>⏳</span><span class="grow">${esc(T("disappearing"))}<small>${esc(T("disappearingSub"))}</small></span>
+        <select id="dis" class="mini">${dis.map(([h, l]) => `<option value="${h}" ${+(c.disappear_hours || 0) === h ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>
+    </div>
+    <div class="icard"><div class="itabs">${[["media", "🖼️ " + T("media") + ` (${imgs.length})`], ["docs", "📄 " + T("docsTab") + ` (${files.length})`], ["links", "🔗 " + T("links") + ` (${links.length})`]]
+      .map(([k, l]) => `<button data-t="${k}" class="${tab === k ? "on" : ""}">${esc(l)}</button>`).join("")}</div>
+      ${tab === "media" ? `<div class="mgrid">${imgs.map(m => `<img src="${esc(m.media_url)}" data-view="${esc(m.media_url)}" loading="lazy" alt="">`).join("") || `<div class="empty">${esc(T("nothingYet"))}</div>`}</div>` : ""}
+      ${tab === "docs" ? (files.map(m => m.kind === "voice" ? `<div class="irow"><span>🎤</span><span class="grow"><audio controls preload="none" src="${esc(m.media_url)}" style="width:100%"></audio><small>${fmtDay(m.created_at)} ${fmtTime(m.created_at)}</small></span></div>`
+          : `<a class="irow" href="${esc(m.media_url)}" target="_blank" rel="noopener" download="${esc(m.meta?.name || "file")}"><span>${fileIcon(m.meta?.name)}</span><span class="grow">${esc(m.meta?.name || T("file"))}<small>${fmtSize(m.meta?.size)} · ${fmtDay(m.created_at)}</small></span>⬇</a>`).join("") || `<div class="empty">${esc(T("nothingYet"))}</div>`) : ""}
+      ${tab === "links" ? (links.map(({ u, m }) => `<a class="irow" href="${esc(u)}" target="_blank" rel="noopener"><span>🔗</span><span class="grow" dir="ltr" style="word-break:break-all">${esc(u)}<small>${fmtDay(m.created_at)}</small></span></a>`).join("") || `<div class="empty">${esc(T("nothingYet"))}</div>`) : ""}
+    </div>
+    ${c.kind === "group" ? `<div class="icard"><div class="ah" style="margin:4px 4px 8px">${esc(T("membersTitle"))}</div>${c.members.map(mb => `<div class="irow"><span>${mb.user_id === me.id ? "⭐" : "👤"}</span><span class="grow">${esc(mb.user_id === me.id ? T("you") : nameOf(mb))}<small>${esc(langName(mb.lang))}</small></span></div>`).join("")}</div>` : ""}
+    <div class="icard"><button class="irow danger" data-a="clear"><span>🧹</span><span class="grow">${esc(T("clearChat"))}</span></button></div>
+    <div style="height:30px"></div></div>`;
+  bindBack();
+  const root = $(".info");
+  root.onclick = async e => { const v = e.target.closest("[data-view]"); if (v) return openViewer(v.dataset.view);
+    const t = e.target.closest("[data-t]"); if (t) { st.infoTab = t.dataset.t; return renderInfo(); }
+    const b = e.target.closest("[data-a]"); if (!b) return; const a = b.dataset.a;
+    if (a === "search") { history.back(); setTimeout(() => { st.searchOpen = true; renderChat(); }, 50); }
+    if (a === "sum") showSummary();
+    if (a === "f2f") nav("f2f");
+    if (a === "set") chatSettings();
+    if (a === "pin") { c.my_pinned = !c.my_pinned; renderInfo(); await B.setMember(c.id, { pinned: c.my_pinned }).catch(() => {}); toast(c.my_pinned ? "📌 ✓" : "✓"); }
+    if (a === "clear") sheet(`<h2>🧹 ${esc(T("clearChat"))}</h2><p class="s">${esc(T("clearSub"))}</p><button class="btn" style="background:#dc2626" id="cc1">${esc(T("clearChat"))}</button><button class="btn alt" id="cc0">${esc(T("cancel"))}</button>`, () => {
+      $("#cc0").onclick = closeSheet; $("#cc1").onclick = async () => { const now = new Date().toISOString(); closeSheet(); c.my_cleared = now; msgs = []; await B.setMember(c.id, { cleared_at: now }).catch(() => {}); toast("✓"); renderInfo(); }; });
+  };
+  $("#dis").onchange = async e => { c.disappear_hours = +e.target.value; await B.updateChat(c.id, { disappear_hours: c.disappear_hours }).catch(x => toast(x.message || T("error"))); toast("⏳ ✓"); };
 }
 
 /* ---------- זמן אמת ---------- */
@@ -817,6 +981,8 @@ function bindBack() { $("#bk") && ($("#bk").onclick = () => history.back()); }
 
 function renderSettings() {
   $("#app").innerHTML = topBar(T("settings")) + `<div class="scroll" style="padding:14px 16px;background:#fff">
+    <div class="avpick"><label for="avf">${me.avatar ? `<img src="${esc(me.avatar)}" alt="">` : `<span style="${avStyle(me.name)}">${esc(initial(me.name))}</span>`}<i>📷</i></label>
+      <input type="file" id="avf" accept="image/*" hidden><small>${esc(T("profilePic"))}</small></div>
     <div class="f"><label>${esc(T("name"))}</label><input class="in" id="nm" value="${esc(me.name)}"></div>
     <div class="f"><label>${esc(T("phone"))}</label><input class="in" id="ph" dir="ltr" type="tel" value="${esc(me.phone || "")}"></div>
     <div class="f"><label>${esc(T("myLang"))}</label>${langSelect("lg", me.lang)}</div>
@@ -829,8 +995,11 @@ function renderSettings() {
     <button class="btn alt" id="lo" style="color:#c62828">${esc(T("logout"))}</button>
     <p class="s" style="text-align:center;margin-top:16px">${esc(me.email || "")}</p><div style="height:90px"></div></div>${bottomNav("settings")}`;
   bindBack(); bindNav();
-  $("#sv").onclick = async () => { try { me = await B.saveProfile({ name: $("#nm").value.trim() || me.name, phone: $("#ph").value.trim() || null, lang: $("#lg").value, email: me.email });
+  $("#sv").onclick = async () => { try { me = { ...me, ...(await B.saveProfile({ name: $("#nm").value.trim() || me.name, phone: $("#ph").value.trim() || null, lang: $("#lg").value, email: me.email })) }; st.aiQ.clear(); st.trFail.clear();
     await setUiLang(me.lang); toast(T("save") + " ✓"); rerender(); } catch (x) { toast(x.message || T("error")); } };
+  $("#avf").onchange = async e => { const f = e.target.files[0]; if (!f) return; toast(T("loading"));
+    try { const img = await shrinkImage(f, 512); const url = await B.upload(img, "jpg");
+      me = { ...me, ...(await B.saveProfile({ name: me.name, phone: me.phone, email: me.email, lang: me.lang, avatar: url })) }; renderSettings(); toast("✓"); } catch (x) { toast(x.message || T("error")); } };
   $("#pb").onchange = e => { prefs.back = e.target.checked; savePrefs(); };
   $("#pc").onchange = e => { prefs.culture = e.target.checked; savePrefs(); };
   $("#nt").onclick = enablePush;
@@ -1018,7 +1187,7 @@ function rerender() {
   if (!me) return;
   if (view !== "chat" && view !== "f2f") B.leaveTyping();
   ({ home: renderHome, chat: () => cur ? renderChat() : renderHome(), settings: renderSettings, help: renderHelp, phrases: renderPhrases,
-     broadcast: renderBroadcast, docs: renderDocs, cam: renderCam, scan: renderScan, f2f: renderF2F, admin: renderAdmin }[view] || renderHome)();
+     broadcast: renderBroadcast, docs: renderDocs, cam: renderCam, scan: renderScan, f2f: renderF2F, admin: renderAdmin, info: renderInfo }[view] || renderHome)();
 }
 (async function boot() {
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
