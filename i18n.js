@@ -74,6 +74,7 @@ S.en = {
 <h3>Starting a chat</h3><p>Press <b>+</b>, type a name for the contact (how you want to remember them) and a phone number, or scan the other person's QR code. If they are not registered yet, you can send them an invite by WhatsApp or email. When opening a chat you may write in one sentence what it is about — it makes the translation more accurate.</p>
 <h3>Chats and groups</h3><p>Two buttons on the main screen: "Chats" (one on one) and "Groups". A green dot = online now. Inside a chat you see "Online" or "Last seen" at the top.</p>
 <h3>In a chat</h3><p>Tap a message to: see the original, hear it read aloud, press <b>Didn't understand</b> for simpler words, save the phrase, pin it, or copy it. ✓ = sent, ✓✓ blue = read.</p>
+<h3>Emojis</h3><p>The 😊 button in the message box opens all emojis.</p>
 <h3>Reactions, reply, forward, share</h3><p>Tap a message for reactions (👍 ❤️ 😂 and more) and buttons: reply, forward to another chat, and share to WhatsApp or any app. You can also swipe a message sideways to reply.</p>
 <h3>Chat info</h3><p>Tap the name or picture at the top of a chat: pin the chat to the top, disappearing messages, all media, files and links, and clear chat. Long-press a chat in the list for a quick menu.</p>
 <h3>Profile picture</h3><p>In Settings — tap the circle at the top.</p>
@@ -148,6 +149,7 @@ S.he = {
 <h3>פתיחת שיחה</h3><p>לוחצים <b>+</b>, כותבים שם לאיש הקשר (איך שאתה רוצה לזכור אותו) ומספר טלפון, או סורקים את קוד ה-QR של הצד השני. אם הוא עוד לא רשום — אפשר לשלוח לו הזמנה בוואטסאפ או במייל. בפתיחת שיחה אפשר לכתוב במשפט על מה היא — זה משפר את התרגום.</p>
 <h3>שיחות וקבוצות</h3><p>במסך הראשי שני כפתורים: "שיחות" (אחד על אחד) ו"קבוצות". נקודה ירוקה ליד תמונה = מחובר עכשיו. בתוך שיחה רואים למעלה "מחובר" או "נראה לאחרונה".</p>
 <h3>בתוך שיחה</h3><p>לחיצה על הודעה: הצגת המקור, השמעה בקול, <b>לא הבנתי</b> — הסבר במילים פשוטות, שמירת ביטוי, הצמדה והעתקה. ✓ = נשלח, ✓✓ כחול = נקרא.</p>
+<h3>סמיילים</h3><p>בשורת הכתיבה יש כפתור 😊 שפותח את כל הסמיילים.</p>
 <h3>תגובות, תשובה, העברה ושיתוף</h3><p>לחיצה על הודעה פותחת שורת תגובות (👍 ❤️ 😂 ועוד) וכפתורים: השב, העבר לשיחה אחרת, ושתף לוואטסאפ או לכל אפליקציה. אפשר גם להחליק הודעה הצידה כדי לענות עליה.</p>
 <h3>פרטי שיחה</h3><p>לחיצה על השם או התמונה למעלה בשיחה: הצמדת השיחה לראש הרשימה, הודעות נעלמות, כל המדיה, הקבצים והקישורים, וניקוי הצ'אט. לחיצה ארוכה על שיחה ברשימה פותחת תפריט מהיר.</p>
 <h3>תמונת פרופיל</h3><p>בהגדרות — לחיצה על העיגול למעלה.</p>

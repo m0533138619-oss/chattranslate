@@ -548,7 +548,7 @@ function renderChat() {
     ${st.searchOpen ? `<div class="searchbar"><input class="in" id="cq" placeholder="${esc(T("searchIn"))}" value="${esc(st.search)}"><button class="ib" id="cqx" style="color:var(--mut)">✕</button></div>` : ""}
     <div id="pin"></div><div class="msgs" id="ms"></div>
     <div id="rbar"></div><div class="comp"><button class="ib" id="att">${ICON.clip}</button>
-      <div class="box"><textarea id="tx" rows="1" placeholder="${esc(T("typeMsg"))}"></textarea></div>
+      <div class="box"><button class="ib emo" id="emb">😊</button><textarea id="tx" rows="1" placeholder="${esc(T("typeMsg"))}"></textarea></div>
       <button class="send" id="sd">${ICON.mic}</button></div>
     <input type="file" id="fimg" accept="image/*" hidden><input type="file" id="fcam" accept="image/*" capture="environment" hidden><input type="file" id="ffile" multiple hidden>`;
   $("#hdr").onclick = e => { if (e.target.closest("select")) return; nav("info"); };
@@ -564,6 +564,13 @@ function renderChat() {
   tx.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && matchMedia("(pointer:fine)").matches) { e.preventDefault(); doSend(); } };
   sd.onclick = () => { if (tx.value.trim()) return doSend(); if (st.rec) return stopRec(true); startRec(); };
   $("#att").onclick = attachSheet;
+  $("#emb").onclick = () => { const ex = $("#emop"); if (ex) return ex.remove();
+    const d = document.createElement("div"); d.className = "emop"; d.id = "emop";
+    d.innerHTML = EMOJI.map(e => `<button>${e}</button>`).join("");
+    $(".comp").before(d);
+    d.onclick = e => { const b = e.target.closest("button"); if (!b) return; const t = $("#tx"); const p0 = t.selectionStart ?? t.value.length;
+      t.value = t.value.slice(0, p0) + b.textContent + t.value.slice(t.selectionEnd ?? p0); t.selectionStart = t.selectionEnd = p0 + b.textContent.length;
+      t.dispatchEvent(new Event("input")); }; };
   $("#fimg").onchange = e => sendImage(e.target.files[0], false);
   $("#fcam").onchange = e => sendImage(e.target.files[0], true);
   $("#ms").onclick = msgClick;
@@ -753,6 +760,7 @@ async function translateOut(text, c) {
     back_lang: c.kind !== "self" && prefs.back ? me.lang : null, back_target: targets[0], check_culture: c.kind !== "self" && prefs.culture });
 }
 async function doSend(text, kind = "text") {
+  $("#emop")?.remove();
   const tx = $("#tx"); text = text ?? tx.value.trim(); if (!text || st.busy) return;
   if (me.blocked) return toast(T("blockedMsg"));
   const c = cur; st.busy = true; const sd = $("#sd"); if (kind === "text") { sd.innerHTML = `<span class="spin"></span>`; }
@@ -856,6 +864,7 @@ async function transcribe(m, c) {
 }
 
 
+const EMOJI = "😀 😂 🤣 😊 😍 🥰 😘 😉 😎 🤩 🥳 😇 🙂 🤗 🤔 😐 🙄 😴 😢 😭 😡 😱 😮 🤯 😅 😬 🙏 👍 👎 👏 🙌 💪 👌 ✌️ 🤝 👋 ❤️ 🧡 💛 💚 💙 💜 🔥 ⭐ ✨ 🎉 🎂 🎁 ✅ ❌ ⚠️ ❓ ❗ 💯 👀 💡 📞 📷 🏠 🚗 ⏰ 📅 💰 🍕 ☕ 🌙 ☀️ 🌧️".split(" ");
 /* ---------- תשובה, העברה, שיתוף, קבצים ---------- */
 const quoteText = q => q.kind === "image" ? "📷 " + T("photo") : q.kind === "voice" && !q.text ? "🎤 " + T("voice") : q.kind === "file" ? "📄 " + (q.meta?.name || T("file")) : q.kind === "location" ? "📍 " + T("location") : (msgText(q, cur) ?? q.text ?? "");
 const fileIcon = n => { const e = String(n || "").split(".").pop().toLowerCase(); return { pdf: "📕", doc: "📘", docx: "📘", xls: "📗", xlsx: "📗", csv: "📗", ppt: "📙", pptx: "📙", zip: "🗜️", rar: "🗜️", mp3: "🎵", wav: "🎵", mp4: "🎬", mov: "🎬", txt: "📄" }[e] || "📄"; };
