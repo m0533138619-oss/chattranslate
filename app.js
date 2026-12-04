@@ -37,6 +37,10 @@ function RealBackend() {
   const ok = ({ data, error }) => { if (error) throw error; return data; };
   return {
     async user() { const { data } = await sb.auth.getSession(); uid = data.session?.user?.id || null; return data.session?.user || null; },
+    async signUp(email, password) { const d = ok(await sb.auth.signUp({ email, password, options: { emailRedirectTo: APP_URL } })); uid = d.user?.id; return d; },
+    async signIn(email, password) { const d = ok(await sb.auth.signInWithPassword({ email, password })); uid = d.user.id; return d.user; },
+    async resetPw(email) { ok(await sb.auth.resetPasswordForEmail(email, { redirectTo: APP_URL })); },
+    async setPassword(password) { ok(await sb.auth.updateUser({ password })); },
     async sendCode(email) { ok(await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: APP_URL } })); },
     async verify(email, token) { const d = ok(await sb.auth.verifyOtp({ email, token, type: "email" })); uid = d.user.id; return d.user; },
     async signOut() { await sb.auth.signOut(); },
@@ -142,6 +146,8 @@ function DemoBackend() {
   return {
     async user() { return db.profiles.me ? { id: myId, email: db.profiles.me.email } : (ls.get("demo_in", false) ? { id: myId } : null); },
     async sendCode() { await sleep(300); },
+    async signUp() { ls.set("demo_in", true); return { session: true, user: { id: myId } }; }, async signIn() { ls.set("demo_in", true); return { id: myId }; },
+    async resetPw() {}, async setPassword() {},
     async verify() { ls.set("demo_in", true); return { id: myId }; },
     async signOut() { localStorage.removeItem("demo_db"); localStorage.removeItem("demo_in"); },
     async getProfile() { return db.profiles.me; },
@@ -297,26 +303,45 @@ async function ensureTr(m, c, lang) {
 }
 
 /* ---------- כניסה ---------- */
-function renderLogin(step = 1, email = "") {
+function renderLogin(mode = "in", email = "") {
+  const titles = { in: T("signIn"), up: T("signUp"), reset: T("forgotPw") };
   $("#app").innerHTML = `${demoBar()}<div class="login">
     <div class="orbs"><span>שלום</span><span>Hello</span><span>สวัสดี</span><span>Привет</span><span>مرحبا</span><span>你好</span><span>Hola</span><span>नमस्ते</span></div>
     <div class="lcard">
       <img class="logo" src="icon-192.png" alt=""><h1>ChatTranslate</h1><p class="lsub">${esc(T("loginSub"))}</p>
-      ${step === 1 ? `<div class="f"><label>${esc(T("email"))}</label><input class="in" id="em" type="email" inputmode="email" autocomplete="email" dir="ltr" value="${esc(email)}" placeholder="name@gmail.com"></div>
-        <button class="btn grad" id="go">${esc(T("sendCode"))} →</button>
-        <button class="pill dark" id="ll" style="margin-top:14px">🌐 ${esc(langName(uiLang))}</button>`
-      : `<div class="mailicon">📧</div><div class="warnbox">${esc(T("linkSent", { email }))}</div><div class="f"><label>${esc(T("code"))}</label><input class="in" id="cd" inputmode="numeric" autocomplete="one-time-code" dir="ltr" maxlength="10"></div>
-        <button class="btn grad" id="go">${esc(T("verify"))}</button><button class="btn alt" id="bk">${esc(T("back"))}</button>`}
+      ${mode !== "reset" ? `<div class="ltabs"><button data-m="in" class="${mode === "in" ? "on" : ""}">${esc(T("signIn"))}</button><button data-m="up" class="${mode === "up" ? "on" : ""}">${esc(T("signUp"))}</button></div>` : `<h3 style="margin:4px 0 8px">${esc(titles.reset)}</h3>`}
+      <div class="f"><label>${esc(T("email"))}</label><input class="in" id="em" type="email" inputmode="email" autocomplete="email" dir="ltr" value="${esc(email)}" placeholder="name@gmail.com"></div>
+      ${mode !== "reset" ? `<div class="f"><label>${esc(T("password"))}</label><div class="pwrap"><input class="in" id="pw" type="password" autocomplete="${mode === "up" ? "new-password" : "current-password"}" dir="ltr" placeholder="${esc(mode === "up" ? T("pwMin") : "")}"><button type="button" class="pwe" id="pwe">👁</button></div></div>` : ""}
+      ${mode === "up" ? `<div class="f"><label>${esc(T("password2"))}</label><input class="in" id="pw2" type="password" autocomplete="new-password" dir="ltr"></div>` : ""}
+      <button class="btn grad" id="go">${esc(mode === "in" ? T("signIn") : mode === "up" ? T("createAccount") : T("sendReset"))} →</button>
+      ${mode === "in" ? `<button class="linkbtn" id="fp">${esc(T("forgotPw"))}</button>` : ""}
+      ${mode === "reset" ? `<button class="linkbtn" id="bk">${esc(T("back"))}</button>` : ""}
+      <div id="lmsg"></div>
+      <button class="pill dark" id="ll" style="margin-top:12px">🌐 ${esc(langName(uiLang))}</button>
     </div></div>`;
-  $("#ll") && ($("#ll").onclick = () => sheet(`<div class="langgrid" id="lgd">${LANGS.map(([c, n]) => `<button data-l="${c}">${esc(n)}</button>`).join("")}</div>`,
-    o => o.onclick = async e => { const b = e.target.closest("[data-l]"); if (!b) return; closeSheet(); await setUiLang(b.dataset.l); ls.set("ui_pick", b.dataset.l); renderLogin(1, $("#em")?.value || ""); }));
+  document.querySelectorAll(".ltabs [data-m]").forEach(b => b.onclick = () => renderLogin(b.dataset.m, $("#em").value.trim()));
+  $("#fp") && ($("#fp").onclick = () => renderLogin("reset", $("#em").value.trim()));
+  $("#bk") && ($("#bk").onclick = () => renderLogin("in", $("#em").value.trim()));
+  $("#pwe") && ($("#pwe").onclick = () => { const p = $("#pw"); p.type = p.type === "password" ? "text" : "password"; });
+  const msg = (t, ok) => { $("#lmsg").innerHTML = `<div class="warnbox" style="${ok ? "background:#dcfce7" : ""}">${esc(t)}</div>`; };
+  const errText = x => { const m = String(x?.message || x || ""); if (/invalid login|invalid_credentials/i.test(m)) return T("badLogin");
+    if (/already registered|already exists/i.test(m)) return T("userExists"); if (/password/i.test(m) && /6|short|weak/i.test(m)) return T("pwMin");
+    if (/rate|limit/i.test(m)) return T("tryLater"); return m || T("error"); };
   const go = $("#go");
-  if (step === 1) go.onclick = async () => { const e = $("#em").value.trim(); if (!/\S+@\S+\.\S+/.test(e)) return toast(T("email"));
-    go.disabled = true; try { await B.sendCode(e); renderLogin(2, e); } catch (x) { toast(x.message || T("error")); go.disabled = false; } };
-  else { $("#bk").onclick = () => renderLogin(1, email);
-    const chk = async () => { if (me) return; const u = await B.user().catch(() => null); if (u) { removeEventListener("focus", chk); await afterLogin(u.email); } };
-    addEventListener("focus", chk);
-    go.onclick = async () => { go.disabled = true; try { await B.verify(email, $("#cd").value.trim()); await afterLogin(email); } catch (x) { toast(x.message || T("error")); go.disabled = false; } }; }
+  go.onclick = async () => {
+    const e = $("#em").value.trim(); if (!/\S+@\S+\.\S+/.test(e)) return msg(T("badEmail"));
+    go.disabled = true;
+    try {
+      if (mode === "reset") { await B.resetPw(e); msg(T("resetSent"), true); go.disabled = false; return; }
+      const pw = $("#pw").value; if (pw.length < 6) { go.disabled = false; return msg(T("pwMin")); }
+      if (mode === "up") { if (pw !== $("#pw2").value) { go.disabled = false; return msg(T("pwMismatch")); }
+        const d = await B.signUp(e, pw); if (!d.session) { go.disabled = false; return msg(T("confirmNeeded"), true); } }
+      else await B.signIn(e, pw);
+      await afterLogin(e);
+    } catch (x) { console.error(x); msg(errText(x)); go.disabled = false; }
+  };
+  $("#ll").onclick = () => sheet(`<div class="langgrid" id="lgd">${LANGS.map(([c, n]) => `<button data-l="${c}">${esc(n)}</button>`).join("")}</div>`,
+    o => o.onclick = async e => { const b = e.target.closest("[data-l]"); if (!b) return; closeSheet(); await setUiLang(b.dataset.l); ls.set("ui_pick", b.dataset.l); renderLogin(mode, $("#em")?.value || ""); });
 }
 function renderProfile(email) {
   const p = me || { name: "", phone: "", lang: ls.get("ui_pick", null) || deviceLang(), email };
@@ -359,6 +384,7 @@ async function startApp() {
   me.isAdmin = await B.isAdmin().catch(() => false);
   await loadChats();
   history.replaceState({ v: "home" }, ""); view = "home"; rerender();
+  if (ls.get("pw_recovery", false)) { ls.set("pw_recovery", false); nav("settings"); setTimeout(() => { toast(T("setNewPw"), 5000); $("#npw")?.focus(); }, 300); }
   // פרמטרים בכתובת: הוספה מ-QR/הזמנה, פתיחת שיחה מהתראה, שיתוף מאפליקציה אחרת
   const q = new URLSearchParams(location.search); const pend = ls.get("pending_add", null);
   const add = q.get("add") || pend; if (add && add !== me.id) { ls.set("pending_add", null); askContext(async ctx => openChat(await B.openDirect(add, ctx))); }
@@ -1002,6 +1028,7 @@ function renderSettings() {
     <div class="f"><label>${esc(T("phone"))}</label><input class="in" id="ph" dir="ltr" type="tel" value="${esc(me.phone || "")}"></div>
     <div class="f"><label>${esc(T("myLang"))}</label>${langSelect("lg", me.lang)}</div>
     <button class="btn" id="sv">${esc(T("save"))}</button>
+    <div class="f" style="margin-top:16px"><label>🔑 ${esc(T("setPw"))}</label><div style="display:flex;gap:6px"><input class="in" id="npw" type="password" autocomplete="new-password" dir="ltr" placeholder="${esc(T("pwMin"))}"><button class="btn alt" style="width:auto;margin:0" id="spw">${esc(T("save"))}</button></div><small style="color:var(--mut)">${esc(T("setPwSub"))}</small></div>
     <label class="chk"><input type="checkbox" id="pb" ${prefs.back ? "checked" : ""}><span>${esc(T("backCheck"))}</span></label>
     <label class="chk"><input type="checkbox" id="pc" ${prefs.culture ? "checked" : ""}><span>${esc(T("culture"))}</span></label>
     <div class="chk"><span class="grow">🔔 ${esc(T("notify"))}<br><small style="color:var(--mut)">${esc(!pushSupported() ? T("pushUnsupported") : Notification.permission === "granted" ? T("pushOn") : Notification.permission === "denied" ? T("pushDenied") : T("pushSub"))}</small></span><button class="btn alt" style="width:auto;margin:0" id="nt">${esc(window.Notification?.permission === "granted" ? T("pushTest") : T("enable"))}</button></div>
@@ -1012,6 +1039,8 @@ function renderSettings() {
   bindBack(); bindNav();
   $("#sv").onclick = async () => { try { me = { ...me, ...(await B.saveProfile({ name: $("#nm").value.trim() || me.name, phone: $("#ph").value.trim() || null, lang: $("#lg").value, email: me.email })) }; st.aiQ.clear(); st.trFail.clear();
     await setUiLang(me.lang); toast(T("save") + " ✓"); rerender(); } catch (x) { toast(x.message || T("error")); } };
+  $("#spw").onclick = async () => { const p = $("#npw").value; if (p.length < 6) return toast(T("pwMin"));
+    try { await B.setPassword(p); $("#npw").value = ""; toast("🔑 ✓ " + T("pwSaved")); } catch (x) { toast(x.message || T("error")); } };
   $("#avf").onchange = async e => { const f = e.target.files[0]; if (!f) return; toast(T("loading"));
     try { const img = await shrinkImage(f, 512); const url = await B.upload(img, "jpg");
       me = { ...me, ...(await B.saveProfile({ name: me.name, phone: me.phone, email: me.email, lang: me.lang, avatar: url })) }; renderSettings(); toast("✓"); } catch (x) { toast(x.message || T("error")); } };
@@ -1224,6 +1253,7 @@ function rerender() {
   navigator.serviceWorker?.addEventListener("message", e => { if (e.data?.chat && me) openChat(e.data.chat); });
   speechSynthesis?.getVoices?.();
   const q = new URLSearchParams(location.search); if (q.get("add")) ls.set("pending_add", q.get("add"));
+  if (/type=recovery/.test(location.hash)) ls.set("pw_recovery", true);
   await setUiLang(ls.get("ui_pick", null) || deviceLang());
   $("#app").innerHTML = `<div class="center"><div style="text-align:center"><span class="spin"></span></div></div>`;
   try { const u = await B.user(); if (!u) return renderLogin(); await afterLogin(u.email); }

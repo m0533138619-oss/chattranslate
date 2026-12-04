@@ -17,6 +17,10 @@ window.langName = c => (LANGS.find(l => l[0] === c) || [c, c])[1];
 
 window.S = {};
 S.en = {
+  signIn:"Log in", signUp:"Sign up", createAccount:"Create account", password:"Password", password2:"Repeat password", pwMin:"At least 6 characters",
+  pwMismatch:"The passwords don't match", forgotPw:"Forgot password?", sendReset:"Send me a reset link", resetSent:"We sent you an email with a link to set a new password. Check spam too.",
+  badLogin:"Wrong email or password", userExists:"This email is already registered — log in instead", badEmail:"Please enter a valid email", tryLater:"Too many attempts — try again in a few minutes",
+  confirmNeeded:"Account created. Check your email to confirm, then log in.", setPw:"Login password", setPwSub:"So you can log in from any phone with your email and this password", pwSaved:"Password saved", setNewPw:"Type a new password below and tap Save",
   pushTitle:"Turn on notifications", pushSub:"Get a notification on your phone for every new message, even when the app is closed", pushOn:"Notifications are on", pushDenied:"Notifications are blocked — allow them in the browser/phone settings", pushUnsupported:"This browser doesn't support notifications. On iPhone: add the app to the home screen first.", pushError:"Couldn't turn on notifications", pushTest:"Refresh",
   changePic:"Change picture", removePic:"Remove picture",
   online:"Online", lastSeenAt:"Last seen {t}", groupsTab:"Groups", noGroups:"No groups yet",
@@ -72,7 +76,7 @@ S.en = {
   addContact:"Add contact", invite:"Invite", contacts:"Contacts", install:"Install the app",
   installSub:"Add to home screen for an icon like a regular app", loading:"Loading…",
   helpHtml:`<h3>What is ChatTranslate?</h3><p>A chat where everyone writes and reads in their own language. You write in your language — the other side sees it in theirs, and the other way around.</p>
-<h3>Getting started</h3><p>Log in with your email: you get an email with a link, tap it, then enter your name, phone number and language.</p>
+<h3>Getting started</h3><p>First time: "Sign up" with email and password (at least 6 characters), then enter your name, phone number and language. Later or on another phone: "Log in" with the same email and password. Forgot it? "Forgot password" emails you a link. You can change the password in Settings.</p>
 <h3>Starting a chat</h3><p>Press <b>+</b>, type a name for the contact (how you want to remember them) and a phone number, or scan the other person's QR code. If they are not registered yet, you can send them an invite by WhatsApp or email. When opening a chat you may write in one sentence what it is about — it makes the translation more accurate.</p>
 <h3>Chats and groups</h3><p>Two buttons on the main screen: "Chats" (one on one) and "Groups". A green dot = online now. Inside a chat you see "Online" or "Last seen" at the top.</p>
 <h3>In a chat</h3><p>Tap a message to: see the original, hear it read aloud, press <b>Didn't understand</b> for simpler words, save the phrase, pin it, or copy it. ✓ = sent, ✓✓ blue = read.</p>
@@ -95,6 +99,10 @@ S.en = {
 };
 
 S.he = {
+  signIn:"כניסה", signUp:"הרשמה", createAccount:"יצירת חשבון", password:"סיסמה", password2:"הסיסמה שוב", pwMin:"לפחות 6 תווים",
+  pwMismatch:"הסיסמאות לא זהות", forgotPw:"שכחתי סיסמה", sendReset:"שלחו לי קישור לאיפוס", resetSent:"שלחנו לך מייל עם קישור לבחירת סיסמה חדשה. כדאי לבדוק גם בספאם.",
+  badLogin:"המייל או הסיסמה לא נכונים", userExists:"המייל הזה כבר רשום — לחץ על \"כניסה\"", badEmail:"צריך להקליד מייל תקין", tryLater:"יותר מדי ניסיונות — נסה שוב בעוד כמה דקות",
+  confirmNeeded:"החשבון נוצר. צריך לאשר במייל ואז להיכנס.", setPw:"סיסמה לכניסה", setPwSub:"כדי שתוכל להיכנס מכל טלפון עם המייל והסיסמה הזאת", pwSaved:"הסיסמה נשמרה", setNewPw:"הקלד סיסמה חדשה למטה ולחץ שמירה",
   pushTitle:"הפעלת התראות", pushSub:"התראה בטלפון על כל הודעה חדשה — גם כשהאפליקציה סגורה", pushOn:"ההתראות פעילות", pushDenied:"ההתראות חסומות — צריך לאשר אותן בהגדרות הדפדפן/הטלפון", pushUnsupported:"הדפדפן הזה לא תומך בהתראות. באייפון: קודם מוסיפים את האפליקציה למסך הבית.", pushError:"לא הצלחתי להפעיל התראות", pushTest:"רענון",
   changePic:"שינוי תמונה", removePic:"הסר תמונה",
   online:"מחובר", lastSeenAt:"נראה לאחרונה {t}", groupsTab:"קבוצות", noGroups:"עדיין אין קבוצות",
@@ -150,7 +158,7 @@ S.he = {
   addContact:"הוספת איש קשר", invite:"הזמנה", contacts:"אנשי קשר", install:"התקנת האפליקציה",
   installSub:"הוספה למסך הבית — אייקון כמו אפליקציה רגילה", loading:"טוען…",
   helpHtml:`<h3>מה זה ChatTranslate?</h3><p>צ'אט שבו כל אחד כותב וקורא בשפה שלו. אתה כותב בשפה שלך — הצד השני רואה בשפה שלו, וגם להפך.</p>
-<h3>התחלה</h3><p>נכנסים עם מייל: נשלח אליך מייל עם קישור, לוחצים עליו, ואז ממלאים שם, מספר טלפון ושפה.</p>
+<h3>התחלה</h3><p>בפעם הראשונה: "הרשמה" — מייל וסיסמה (לפחות 6 תווים), ואז ממלאים שם, מספר טלפון ושפה. בפעמים הבאות ובטלפון אחר: "כניסה" עם אותו מייל וסיסמה. שכחת סיסמה? "שכחתי סיסמה" שולח קישור למייל. אפשר לשנות סיסמה בהגדרות.</p>
 <h3>פתיחת שיחה</h3><p>לוחצים <b>+</b>, כותבים שם לאיש הקשר (איך שאתה רוצה לזכור אותו) ומספר טלפון, או סורקים את קוד ה-QR של הצד השני. אם הוא עוד לא רשום — אפשר לשלוח לו הזמנה בוואטסאפ או במייל. בפתיחת שיחה אפשר לכתוב במשפט על מה היא — זה משפר את התרגום.</p>
 <h3>שיחות וקבוצות</h3><p>במסך הראשי שני כפתורים: "שיחות" (אחד על אחד) ו"קבוצות". נקודה ירוקה ליד תמונה = מחובר עכשיו. בתוך שיחה רואים למעלה "מחובר" או "נראה לאחרונה".</p>
 <h3>בתוך שיחה</h3><p>לחיצה על הודעה: הצגת המקור, השמעה בקול, <b>לא הבנתי</b> — הסבר במילים פשוטות, שמירת ביטוי, הצמדה והעתקה. ✓ = נשלח, ✓✓ כחול = נקרא.</p>
