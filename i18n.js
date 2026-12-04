@@ -17,6 +17,7 @@ window.langName = c => (LANGS.find(l => l[0] === c) || [c, c])[1];
 
 window.S = {};
 S.en = {
+  changePic:"Change picture", removePic:"Remove picture",
   online:"Online", lastSeenAt:"Last seen {t}", groupsTab:"Groups", noGroups:"No groups yet",
   today:"Today", yesterday:"Yesterday", fileFromFolders:"File from folders", file:"File", tooBig:"File is too big (max 50MB)", reply:"Reply", forward:"Forward", share:"Share",
   msgGone:"Message not available", groupInfo:"Group info", contactInfo:"Chat info", pinChat:"Pin chat to top", unpinChat:"Unpin chat", chatSettingsSub:"Contact name, chat topic, fixed words",
@@ -87,11 +88,12 @@ S.en = {
 <h3>My translator</h3><p>A chat with yourself. Choose the language at the top, write or speak, and get the translation. Photos are translated too.</p>
 <h3>Main menu</h3><p>Live camera — point at a sign or menu and see the translation. Translate a document. Message to many — one message, everyone gets it in their language. Saved phrases — work even without internet.</p>
 <h3>Share from other apps</h3><p>In WhatsApp or any app, choose Share → ChatTranslate, and the text opens translated.</p>
-<h3>Admin dashboard (admin only)</h3><p>In the main menu: number of users, activity, messages per day, countries and languages, and a list of all users with email, phone and device. You can block a user and download the list as a CSV file.</p>
+<h3>Admin dashboard (admin only)</h3><p>In the main menu: number of users, activity, messages per day, countries and languages, and a list of all users with email, phone and device. You can block a user, change or remove any user's profile picture (tap their picture in the list), and download the list as a CSV file.</p>
 <h3>Settings</h3><p>Back translation — see how the other side will understand you. Culture warning — a warning before sending something that may sound rude. Notifications.</p>`,
 };
 
 S.he = {
+  changePic:"שינוי תמונה", removePic:"הסר תמונה",
   online:"מחובר", lastSeenAt:"נראה לאחרונה {t}", groupsTab:"קבוצות", noGroups:"עדיין אין קבוצות",
   today:"היום", yesterday:"אתמול", fileFromFolders:"קובץ מהתיקיות", file:"קובץ", tooBig:"הקובץ גדול מדי (עד 50MB)", reply:"השב", forward:"העבר", share:"שתף",
   msgGone:"ההודעה לא זמינה", groupInfo:"פרטי הקבוצה", contactInfo:"פרטי השיחה", pinChat:"הצמד שיחה למעלה", unpinChat:"בטל הצמדה", chatSettingsSub:"שם איש הקשר, נושא השיחה, מילים קבועות",
@@ -162,6 +164,6 @@ S.he = {
 <h3>המתרגם שלי</h3><p>צ'אט עם עצמך. בוחרים למעלה שפה, כותבים או מדברים, ומקבלים את התרגום. גם תמונות מתורגמות.</p>
 <h3>התפריט הראשי</h3><p>מצלמה חיה — מכוונים על שלט או תפריט ורואים תרגום. תרגום מסמך. הודעה להרבה אנשים — הודעה אחת, כל אחד מקבל בשפה שלו. ביטויים שמורים — עובדים גם בלי אינטרנט.</p>
 <h3>שיתוף מאפליקציות אחרות</h3><p>בוואטסאפ או בכל אפליקציה: שיתוף ← ChatTranslate, והטקסט נפתח מתורגם.</p>
-<h3>לוח מנהל (רק למנהל)</h3><p>בתפריט הראשי: מספר משתמשים, פעילות, הודעות ביום, מדינות ושפות, ורשימת כל המשתמשים עם מייל, טלפון ומכשיר. אפשר לחסום משתמש ולהוריד את הרשימה כקובץ CSV.</p>
+<h3>לוח מנהל (רק למנהל)</h3><p>בתפריט הראשי: מספר משתמשים, פעילות, הודעות ביום, מדינות ושפות, ורשימת כל המשתמשים עם מייל, טלפון ומכשיר. אפשר לחסום משתמש, להחליף או להסיר תמונת פרופיל של כל משתמש (לחיצה על התמונה שלו ברשימה), ולהוריד את הרשימה כקובץ CSV.</p>
 <h3>הגדרות</h3><p>בדיקה הפוכה — רואים איך הצד השני יבין אותך. אזהרת תרבות — אזהרה לפני שליחת משהו שעלול להישמע לא מנומס. התראות.</p>`,
 };

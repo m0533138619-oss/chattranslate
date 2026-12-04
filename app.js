@@ -110,6 +110,7 @@ function RealBackend() {
     async adminStats() { return ok(await sb.rpc("admin_stats")); },
     async adminUsers() { return ok(await sb.rpc("admin_users")); },
     async setBlocked(id, b) { ok(await sb.rpc("admin_set_blocked", { uid: id, b })); },
+    async setAvatar(id, url) { ok(await sb.rpc("admin_set_avatar", { uid: id, url: url || "" })); },
   };
 }
 
@@ -199,6 +200,7 @@ function DemoBackend() {
       per_day: [{ d: new Date().toISOString().slice(0, 10), n: db.messages.length }] }; },
     async adminUsers() { return Object.values(db.profiles).filter(Boolean).map(p => ({ ...p, country: { he: "IL", th: "TH", ru: "RU" }[p.lang] || "?",
       created_at: new Date().toISOString(), last_seen: new Date().toISOString(), blocked: !!p.blocked, msgs: db.messages.filter(m => m.sender_id === p.id).length, chats: 1 })); },
+    async setAvatar(id, url) { const p = db.profiles[id]; if (p) { p.avatar = url || null; save(); } },
     async setBlocked(id, b) { const p = db.profiles[id] || (id === "me" && db.profiles.me); if (p) p.blocked = b; save(); },
   };
 }
@@ -1167,11 +1169,12 @@ async function renderAdmin() {
   const days = s.per_day || []; const mxd = Math.max(1, ...days.map(d => d.n));
   const draw = q => { q = (q || "").toLowerCase();
     return users.filter(u => !q || [u.name, u.email, u.phone, u.country, langName(u.lang)].join(" ").toLowerCase().includes(q)).map(u => `
-    <div class="urow ${u.blocked ? "blk" : ""}"><div class="grow">
+    <div class="urow ${u.blocked ? "blk" : ""}"><label class="uav" title="${esc(T("changePic"))}">${u.avatar ? `<img src="${esc(u.avatar)}" alt="">` : `<span style="${avStyle(u.name)}">${esc(initial(u.name))}</span>`}<i>📷</i><input type="file" accept="image/*" hidden data-av="${u.id}"></label><div class="grow">
       <div class="t1"><span>${flag(u.country)} ${esc(u.name || "—")} <span class="lang">${esc(langName(u.lang))}</span>${u.blocked ? ` <span class="lang" style="background:#ffd6d6;color:#8a0000">${esc(T("blocked"))}</span>` : ""}</span></div>
       <div class="ud" dir="ltr">${esc(u.email || "")}${u.phone ? " · " + esc(u.phone) : ""}</div>
       <div class="ud">${esc(T("joined"))}: ${fmtDT(u.created_at)} · ${esc(T("lastSeen"))}: ${fmtDT(u.last_seen)}</div>
       <div class="ud">💬 ${u.msgs} ${esc(T("msgsWord"))} · 👥 ${u.chats} ${esc(T("chats"))} · ${esc(u.device || "")} · ${esc(u.timezone || "")}</div></div>
+      ${u.avatar ? `<button class="btn alt" style="width:auto;margin:0 0 0 4px;padding:8px 10px;font-size:13px" data-avx="${u.id}">${esc(T("removePic"))}</button>` : ""}
       ${u.id !== me.id ? `<button class="btn ${u.blocked ? "green" : "alt"}" style="width:auto;margin:0;padding:8px 12px;font-size:14px" data-blk="${u.id}" data-b="${u.blocked ? 0 : 1}">${esc(u.blocked ? T("unblock") : T("block"))}</button>` : ""}</div>`).join(""); };
   $("#adm").innerHTML = `
     <div class="kpis">${card(s.users, T("aUsers"))}${card(s.users_today, T("aNewToday"))}${card(s.active_today, T("aActiveToday"))}${card(s.active_week, T("aActiveWeek"))}
@@ -1187,7 +1190,11 @@ async function renderAdmin() {
   $("#acsv").onclick = () => { const h = ["name", "email", "phone", "lang", "country", "device", "created_at", "last_seen", "msgs", "chats", "blocked"];
     const csv = "\ufeff" + [h.join(","), ...users.map(u => h.map(k => `"${String(u[k] ?? "").replace(/"/g, '""')}"`).join(","))].join("\n");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "chattranslate-users.csv"; a.click(); };
-  $("#al").onclick = async e => { const b = e.target.closest("[data-blk]"); if (!b) return;
+  $("#al").onchange = async e => { const inp = e.target.closest("[data-av]"); if (!inp || !inp.files[0]) return; toast(T("loading"));
+    try { const img = await shrinkImage(inp.files[0], 512); const url = await B.upload(img, "jpg"); await B.setAvatar(inp.dataset.av, url);
+      if (inp.dataset.av === me.id) me.avatar = url; toast("✓"); renderAdmin(); } catch (x) { toast(x.message || T("error")); } };
+  $("#al").onclick = async e => { const ax = e.target.closest("[data-avx]"); if (ax) { try { await B.setAvatar(ax.dataset.avx, null); if (ax.dataset.avx === me.id) me.avatar = null; toast("✓"); renderAdmin(); } catch (x) { toast(x.message || T("error")); } return; }
+    const b = e.target.closest("[data-blk]"); if (!b) return;
     try { await B.setBlocked(b.dataset.blk, b.dataset.b === "1"); toast(T("save") + " ✓"); renderAdmin(); } catch (x) { toast(x.message || T("error")); } };
 }
 
