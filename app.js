@@ -714,7 +714,9 @@ async function msgClick(e) {
       ph.unshift({ id: rid(), a: m.text, al: m.src_lang || me.lang, b: m.sender_id === me.id && !self ? (m.translations?.[tl] || "") : txt, bl: m.sender_id === me.id && !self ? tl : (self ? tl : me.lang) });
       ls.set("phrases", ph.slice(0, 300)); toast(T("starred")); }
     if (k === "pin") pinMsg(cur.pinned_message_id === m.id ? null : m.id);
-    if (k === "copy") { await copyText(txt || m.text || ""); toast(T("copied")); }
+    if (k === "copy") { let t = txt || m.text || "";
+      if (m.sender_id === me.id && cur.kind !== "self") { const tl = targetLangs(cur)[0]; t = (tl && m.translations?.[tl]) || t; }
+      await copyText(t); toast(T("copied")); }
     if (k === "reply") { setReply(m); }
     if (k === "fwd") forwardSheet(m);
     if (k === "share") shareMsg(m, txt);
