@@ -17,6 +17,18 @@ window.langName = c => (LANGS.find(l => l[0] === c) || [c, c])[1];
 
 window.S = {};
 S.en = {
+  correctedBy:"Corrected by {name}", wrongTr:"Wrong translation", correct:"Correct / note", pronounce:"How to pronounce", wordLookup:"Word meaning", linkSum:"Summarize link",
+  improve:"Improve / tone", improveSub:"Rewrite your message before sending — in your own language. The translation follows.", toneFix:"Fix mistakes and clarify", toneFormal:"Formal", toneFriendly:"Friendly", toneRespect:"Very respectful", useIt:"Use this", writeFirst:"Write a message first",
+  trDisplay:"Translation display", modeTr:"Translation only", modeBoth:"Translation + original", modeOff:"No translation (original only)", ttsTitle:"Read-aloud voice", ttsRate:"Speed", ttsVoice:"Voice", auto:"Automatic", test:"Test",
+  exportChat:"Export chat to a file", dictate:"Dictate into the text box", noDictation:"Dictation is not supported on this device", speakNow:"Speak now…",
+  domainTitle:"Field of the conversation:", domainPrefix:"Field:", domains:["Medical","Business","Construction","Legal","Technology","Family","Studies","Shopping","Travel"],
+  requests:"Requests", requestsSub:"Messages from people who are not in your contacts. Reply or save them to move them to your chats.", notContact:"Not in your contacts", saveContact:"Save contact", missedN:"You missed {n} messages",
+  myWords:"My words", myWordsSub:"Words you saved from chats — listen and practice", noWords:"No saved words yet. Tap a message → Word meaning → Save.", saveWord:"Save word", alternatives:"Other ways to say it", example:"Example", wordPick:"Tap a word:",
+  practice:"Practice", practiceDone:"Great job!", tapReveal:"Tap to see the meaning", notYet:"Not yet", knewIt:"I knew it", wordOfDay:"Word of the day",
+  phrasebook:"Phrasebook by situation", pb_restaurant:"Restaurant", pb_doctor:"Doctor", pb_travel:"Travel & transport", pb_shopping:"Shopping", pb_work:"Work", pb_emergency:"Emergency",
+  neverTr:"Never translate these languages", neverTrSub:"Messages in these languages will be shown as they are", theme:"App colors", darkMode:"Dark mode", autoRead:"Read aloud automatically",
+  camText:"Text", camObject:"Objects", wrongTrSub:"Write the correct translation. It is saved for you, and you can add a term to this chat's glossary so it is always translated right.", addGlossary:"Add to glossary (optional):",
+  correctSub:"Fix the other person's sentence and/or add a note. Both of you will see it.", correctText:"Corrected text", noteLabel:"Note (optional)", removeCorr:"Remove correction",
   appLogo:"App picture", appLogoSub:"Shown on the login screen and at the top of the app, for everyone", resetLogo:"Back to default",
   signIn:"Log in", signUp:"Sign up", createAccount:"Create account", password:"Password", password2:"Repeat password", pwMin:"At least 6 characters",
   pwMismatch:"The passwords don't match", forgotPw:"Forgot password?", sendReset:"Send me a reset link", resetSent:"We sent you an email with a link to set a new password. Check spam too.",
@@ -76,7 +88,16 @@ S.en = {
   members:"{n} members", you:"You", error:"Something went wrong. Try again.", noChats:"No chats yet — press + to start",
   addContact:"Add contact", invite:"Invite", contacts:"Contacts", install:"Install the app",
   installSub:"Add to home screen for an icon like a regular app", loading:"Loading…",
-  helpHtml:`<h3>What is ChatTranslate?</h3><p>A chat where everyone writes and reads in their own language. You write in your language — the other side sees it in theirs, and the other way around.</p>
+  helpHtml:`<h3>New in update 9</h3><ul>
+<li><b>✨ Improve / tone</b> next to the text box: fix mistakes or make the message formal / friendly / respectful before sending.</li>
+<li><b>🌐 Translation display</b> (chat ⋮ menu): translation only, translation + original, or no translation; plus read-aloud speed and voice per chat.</li>
+<li><b>Tap a received message</b>: 🛠️ Wrong translation, 📝 Correct / note (red/green correction both sides see), 🗣️ How to pronounce, 🔍 Word meaning (save to My words), 🔗 Summarize link.</li>
+<li><b>📚 My words</b> (Tools) with flashcard practice and a Word of the day.</li>
+<li><b>📖 Phrasebook</b> by situation in any language.</li>
+<li><b>📥 Requests</b>: messages from people not in your contacts.</li>
+<li><b>📬 Summary button</b> when you missed 15+ messages.</li>
+<li><b>💱 Currency and unit conversion</b> shown under messages.</li>
+<li>Several photos at once, 🎙️ dictation, 📤 export chat, field buttons for the chat context, object mode in the live camera, text size and auto-read in face-to-face, never-translate languages, colors and dark mode.</li></ul><h3>What is ChatTranslate?</h3><p>A chat where everyone writes and reads in their own language. You write in your language — the other side sees it in theirs, and the other way around.</p>
 <h3>Getting started</h3><p>First time: "Sign up" with email and password (at least 6 characters), then enter your name, phone number and language. Later or on another phone: "Log in" with the same email and password. Forgot it? "Forgot password" emails you a link. You can change the password in Settings.</p>
 <h3>Starting a chat</h3><p>Press <b>+</b>, type a name for the contact (how you want to remember them) and a phone number, or scan the other person's QR code. If they are not registered yet, you can send them an invite by WhatsApp or email. When opening a chat you may write in one sentence what it is about — it makes the translation more accurate.</p>
 <h3>Chats and groups</h3><p>Two buttons on the main screen: "Chats" (one on one) and "Groups". A green dot = online now. Inside a chat you see "Online" or "Last seen" at the top.</p>
@@ -100,6 +121,18 @@ S.en = {
 };
 
 S.he = {
+  correctedBy:"תוקן ע\"י {name}", wrongTr:"התרגום לא נכון", correct:"תיקון / הערה", pronounce:"איך מבטאים", wordLookup:"פירוש מילה", linkSum:"סיכום הקישור",
+  improve:"שיפור / טון", improveSub:"שכתוב ההודעה לפני שליחה — בשפה שלך. התרגום יוצא לפי הנוסח החדש.", toneFix:"תיקון שגיאות והבהרה", toneFormal:"רשמי", toneFriendly:"ידידותי", toneRespect:"מכבד מאוד", useIt:"להשתמש בזה", writeFirst:"קודם כתוב הודעה",
+  trDisplay:"תצוגת תרגום", modeTr:"תרגום בלבד", modeBoth:"תרגום + מקור", modeOff:"בלי תרגום (רק מקור)", ttsTitle:"קול ההקראה", ttsRate:"מהירות", ttsVoice:"קול", auto:"אוטומטי", test:"בדיקה",
+  exportChat:"ייצוא השיחה לקובץ", dictate:"הכתבה לתיבת הטקסט", noDictation:"הכתבה לא נתמכת במכשיר הזה", speakNow:"דבר עכשיו…",
+  domainTitle:"תחום השיחה:", domainPrefix:"תחום:", domains:["רפואה","עסקים","בנייה","משפטים","טכנולוגיה","משפחה","לימודים","קניות","נסיעות"],
+  requests:"בקשות", requestsSub:"הודעות מאנשים שלא באנשי הקשר שלך. ענה או שמור אותם — והם יעברו לצ'אטים.", notContact:"לא באנשי הקשר שלך", saveContact:"שמור איש קשר", missedN:"פספסת {n} הודעות",
+  myWords:"המילים שלי", myWordsSub:"מילים ששמרת מהשיחות — להקשיב ולתרגל", noWords:"עוד אין מילים שמורות. לחץ על הודעה ← פירוש מילה ← שמור.", saveWord:"שמור מילה", alternatives:"דרכים אחרות להגיד", example:"דוגמה", wordPick:"לחץ על מילה:",
+  practice:"תרגול", practiceDone:"כל הכבוד!", tapReveal:"לחץ כדי לראות פירוש", notYet:"עוד לא", knewIt:"ידעתי", wordOfDay:"מילת היום",
+  phrasebook:"ספר ביטויים לפי מצבים", pb_restaurant:"מסעדה", pb_doctor:"רופא", pb_travel:"נסיעות ותחבורה", pb_shopping:"קניות", pb_work:"עבודה", pb_emergency:"חירום",
+  neverTr:"שפות שלא לתרגם אף פעם", neverTrSub:"הודעות בשפות האלה יוצגו כמו שהן", theme:"צבעי האפליקציה", darkMode:"מצב כהה", autoRead:"הקראה אוטומטית",
+  camText:"טקסט", camObject:"חפצים", wrongTrSub:"כתוב את התרגום הנכון. הוא נשמר אצלך, ואפשר להוסיף מונח למילון של השיחה כדי שיתורגם נכון תמיד.", addGlossary:"הוספה למילון (לא חובה):",
+  correctSub:"תקן את המשפט של הצד השני ו/או הוסף הערה. שניכם תראו אותה.", correctText:"הנוסח המתוקן", noteLabel:"הערה (לא חובה)", removeCorr:"הסר תיקון",
   appLogo:"תמונת האפליקציה", appLogoSub:"מופיעה במסך הכניסה ולמעלה באפליקציה — אצל כולם", resetLogo:"חזרה לברירת מחדל",
   signIn:"כניסה", signUp:"הרשמה", createAccount:"יצירת חשבון", password:"סיסמה", password2:"הסיסמה שוב", pwMin:"לפחות 6 תווים",
   pwMismatch:"הסיסמאות לא זהות", forgotPw:"שכחתי סיסמה", sendReset:"שלחו לי קישור לאיפוס", resetSent:"שלחנו לך מייל עם קישור לבחירת סיסמה חדשה. כדאי לבדוק גם בספאם.",
@@ -159,7 +192,21 @@ S.he = {
   members:"{n} משתתפים", you:"אתה", error:"משהו השתבש. נסה שוב.", noChats:"עדיין אין שיחות — לחץ + כדי להתחיל",
   addContact:"הוספת איש קשר", invite:"הזמנה", contacts:"אנשי קשר", install:"התקנת האפליקציה",
   installSub:"הוספה למסך הבית — אייקון כמו אפליקציה רגילה", loading:"טוען…",
-  helpHtml:`<h3>מה זה ChatTranslate?</h3><p>צ'אט שבו כל אחד כותב וקורא בשפה שלו. אתה כותב בשפה שלך — הצד השני רואה בשפה שלו, וגם להפך.</p>
+  helpHtml:`<h3>חדש בעדכון 9</h3><ul>
+<li><b>✨ שיפור / טון</b> — כפתור ליד שדה הכתיבה: מתקן שגיאות, או הופך את ההודעה לרשמית / ידידותית / מכבדת, לפני השליחה.</li>
+<li><b>🌐 תצוגת תרגום</b> (בתפריט ⋮ של השיחה): תרגום בלבד, תרגום + מקור (עם קו מפריד), או בלי תרגום. שם גם בוחרים מהירות וקול הקראה לשיחה.</li>
+<li><b>לחיצה על הודעה של הצד השני</b>: 🛠️ "התרגום לא נכון" — כותבים תרגום נכון ואפשר להוסיף מונח למילון השיחה; 📝 "תיקון / הערה" — תיקון בקו אדום וירוק שגם הצד השני רואה; 🗣️ "איך מבטאים"; 🔍 "פירוש מילה" — פירוש, דרכים אחרות להגיד, הגייה, ושמירה ל"המילים שלי"; 🔗 "סיכום הקישור".</li>
+<li><b>📚 המילים שלי</b> (בכלים): כל המילים ששמרת, הקראה ותרגול בכרטיסיות. "מילת היום" מופיעה למעלה במסך הצ'אטים.</li>
+<li><b>📖 ספר ביטויים</b> (בכלים ← ביטויים שמורים): ביטויים מוכנים למסעדה, רופא, נסיעות, קניות, עבודה וחירום — בכל שפה.</li>
+<li><b>📥 בקשות</b>: הודעות מאנשים שלא באנשי הקשר מופיעות בלשונית נפרדת. אפשר לשמור אותם כאיש קשר.</li>
+<li><b>📬 פספסת הרבה הודעות?</b> כשנכנסים לשיחה עם 15 הודעות חדשות ומעלה מופיע כפתור סיכום.</li>
+<li><b>💱 המרה</b>: סכום כסף או יחידות (מייל, פאונד, °F…) בהודעה — מוצגת המרה למטבע וליחידות שלך.</li>
+<li><b>📎 צירוף</b>: אפשר לבחור כמה תמונות בבת אחת; 🎙️ "הכתבה" — מדברים והטקסט נכתב בתיבה לפני השליחה.</li>
+<li><b>📤 ייצוא שיחה</b> לקובץ טקסט עם המקור והתרגום (בתפריט ⋮).</li>
+<li><b>תחום השיחה</b>: בחלון ההקשר יש כפתורי תחום (רפואה, עסקים, בנייה…) שמשפרים את דיוק התרגום.</li>
+<li><b>מצלמה חיה</b>: מצב "חפצים" — מצלמים חפץ ומקבלים את שמו בשפה שבחרת + איך מבטאים.</li>
+<li><b>פנים מול פנים</b>: גודל טקסט והקראה אוטומטית — למעלה במסך.</li>
+<li><b>הגדרות</b>: "שפות שלא לתרגם", צבעי האפליקציה ומצב כהה.</li></ul><h3>מה זה ChatTranslate?</h3><p>צ'אט שבו כל אחד כותב וקורא בשפה שלו. אתה כותב בשפה שלך — הצד השני רואה בשפה שלו, וגם להפך.</p>
 <h3>התחלה</h3><p>בפעם הראשונה: "הרשמה" — מייל וסיסמה (לפחות 6 תווים), ואז ממלאים שם, מספר טלפון ושפה. בפעמים הבאות ובטלפון אחר: "כניסה" עם אותו מייל וסיסמה. שכחת סיסמה? "שכחתי סיסמה" שולח קישור למייל. אפשר לשנות סיסמה בהגדרות.</p>
 <h3>פתיחת שיחה</h3><p>לוחצים <b>+</b>, כותבים שם לאיש הקשר (איך שאתה רוצה לזכור אותו) ומספר טלפון, או סורקים את קוד ה-QR של הצד השני. אם הוא עוד לא רשום — אפשר לשלוח לו הזמנה בוואטסאפ או במייל. בפתיחת שיחה אפשר לכתוב במשפט על מה היא — זה משפר את התרגום.</p>
 <h3>שיחות וקבוצות</h3><p>במסך הראשי שני כפתורים: "שיחות" (אחד על אחד) ו"קבוצות". נקודה ירוקה ליד תמונה = מחובר עכשיו. בתוך שיחה רואים למעלה "מחובר" או "נראה לאחרונה".</p>
