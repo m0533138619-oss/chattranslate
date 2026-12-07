@@ -48,6 +48,8 @@ S.en = {
   namePh:"Your name, as others will see it", secProfile:"My profile", secAccount:"Account", secTranslate:"Translation", secLook:"Look", secApp:"App",
   intro1t:"Write in your language", intro1s:"Type, record or speak — exactly like you are used to. No need to know any other language.", intro2t:"Everyone reads in his own language", intro2s:"Thai, Russian, Arabic or Spanish — each side gets the message translated, naturally and at once.",
   intro3t:"Talk, call and understand", intro3s:"Voice messages, calls with live subtitles, photos of signs and documents — everything gets translated.", next:"Next", start:"Let's start",
+  theirTime:"{t} there", tzUnknown:"Time zone not known yet", goodToCall:"good time", notNow:"they may be asleep", worldClock:"World clock", worldClockSub2:"What time is it for each contact", worldClockSub:"The local time of every contact, so you know when it's OK to call or write. Tap a contact to open the chat.", me:"Me",
+  myNameWorld:"My name in the world", myNameWorldSub2:"Your name in 20 scripts", myNameWorldSub:"Type a name and see how it is written in 20 languages and alphabets. Tap 🔊 to hear it.", show:"Show", landingLink:"The app's page — to share with others",
   appLogo:"App picture", appLogoSub:"Shown on the login screen and at the top of the app, for everyone", resetLogo:"Back to default",
   signIn:"Log in", signUp:"Sign up", createAccount:"Create account", password:"Password", password2:"Repeat password", pwMin:"At least 6 characters",
   pwMismatch:"The passwords don't match", forgotPw:"Forgot password?", sendReset:"Send me a reset link", resetSent:"We sent you an email with a link to set a new password. Check spam too.",
@@ -107,7 +109,12 @@ S.en = {
   members:"{n} members", you:"You", error:"Something went wrong. Try again.", noChats:"No chats yet — press + to start",
   addContact:"Add contact", invite:"Invite", contacts:"Contacts", install:"Install the app",
   installSub:"Add to home screen for an icon like a regular app", loading:"Loading…",
-  helpHtml:`<h3>New in update 12 — new look</h3><ul>
+  helpHtml:`<h3>New in update 13</h3><ul>
+<li><b>🕐 World clock</b> — Tools → "World clock": the local time of every contact, and whether it's a good time to call. In a private chat the top bar also shows "🕐 22:10 there".</li>
+<li><b>📛 My name in the world</b> — Tools: type a name and see it written in 20 alphabets, with 🔊.</li>
+<li>These instructions and all the app texts are now translated automatically into every language the app supports.</li>
+<li><b>🌐 The app's page</b> — a page that explains ChatTranslate, to send to friends and clients (the button at the top of this help).</li></ul>
+<h3>New in update 12 — new look</h3><ul>
 <li>A cleaner chat: white top bar, a subtle letters wallpaper, and a small "🌐 from Thai" tag on translated messages — tap it to see the original.</li>
 <li>Tapping a message shows 4 main actions (reply, copy, listen, original); everything else is under "⋯ More".</li>
 <li>Your language badge on each contact's picture, a letters animation while translating, settings arranged in cards, a real dark mode, and welcome screens for new users.</li></ul>
@@ -184,6 +191,8 @@ S.he = {
   namePh:"השם שלך, כמו שאחרים יראו אותו", secProfile:"הפרופיל שלי", secAccount:"חשבון", secTranslate:"תרגום", secLook:"מראה", secApp:"אפליקציה",
   intro1t:"כותבים בשפה שלך", intro1s:"מקלידים, מקליטים או מדברים — בדיוק כמו שאתה רגיל. לא צריך לדעת אף שפה אחרת.", intro2t:"כל אחד קורא בשפה שלו", intro2s:"תאית, רוסית, ערבית או ספרדית — כל צד מקבל את ההודעה מתורגמת, טבעית ומיד.",
   intro3t:"מדברים, מתקשרים ומבינים", intro3s:"הודעות קוליות, שיחות עם כתוביות חיות, צילום של שלטים ומסמכים — הכל מתורגם.", next:"הבא", start:"בוא נתחיל",
+  theirTime:"אצלו {t}", tzUnknown:"אזור הזמן עוד לא ידוע", goodToCall:"זמן טוב", notNow:"אולי ישן עכשיו", worldClock:"שעון עולמי", worldClockSub2:"מה השעה אצל כל איש קשר", worldClockSub:"השעה המקומית אצל כל איש קשר, כדי לדעת מתי מתאים להתקשר או לכתוב. לחיצה על איש קשר פותחת את השיחה.", me:"אני",
+  myNameWorld:"השם שלי בעולם", myNameWorldSub2:"השם שלך ב-20 כתבים", myNameWorldSub:"כותבים שם ורואים איך כותבים אותו ב-20 שפות ואלפביתים. לחיצה על 🔊 משמיעה אותו.", show:"הצג", landingLink:"דף האפליקציה — לשיתוף עם אחרים",
   appLogo:"תמונת האפליקציה", appLogoSub:"מופיעה במסך הכניסה ולמעלה באפליקציה — אצל כולם", resetLogo:"חזרה לברירת מחדל",
   signIn:"כניסה", signUp:"הרשמה", createAccount:"יצירת חשבון", password:"סיסמה", password2:"הסיסמה שוב", pwMin:"לפחות 6 תווים",
   pwMismatch:"הסיסמאות לא זהות", forgotPw:"שכחתי סיסמה", sendReset:"שלחו לי קישור לאיפוס", resetSent:"שלחנו לך מייל עם קישור לבחירת סיסמה חדשה. כדאי לבדוק גם בספאם.",
@@ -243,7 +252,12 @@ S.he = {
   members:"{n} משתתפים", you:"אתה", error:"משהו השתבש. נסה שוב.", noChats:"עדיין אין שיחות — לחץ + כדי להתחיל",
   addContact:"הוספת איש קשר", invite:"הזמנה", contacts:"אנשי קשר", install:"התקנת האפליקציה",
   installSub:"הוספה למסך הבית — אייקון כמו אפליקציה רגילה", loading:"טוען…",
-  helpHtml:`<h3>חדש בעדכון 12 — מראה חדש</h3><ul>
+  helpHtml:`<h3>חדש בעדכון 13</h3><ul>
+<li><b>🕐 שעון עולמי</b> — כלים ← "שעון עולמי": השעה המקומית אצל כל איש קשר, והאם זה זמן טוב להתקשר. גם בשיחה פרטית מופיע למעלה "🕐 אצלו 22:10".</li>
+<li><b>📛 השם שלי בעולם</b> — בכלים: כותבים שם ורואים איך כותבים אותו ב-20 אלפביתים, עם 🔊.</li>
+<li>ההוראות האלה וכל הטקסטים של האפליקציה מתורגמים עכשיו אוטומטית לכל השפות שהאפליקציה תומכת בהן.</li>
+<li><b>🌐 דף האפליקציה</b> — דף שמסביר את ChatTranslate, לשליחה לחברים וללקוחות (הכפתור בראש ההוראות).</li></ul>
+<h3>חדש בעדכון 12 — מראה חדש</h3><ul>
 <li>שיחה נקייה יותר: פס עליון לבן, רקע עדין של אותיות, ותווית קטנה "🌐 מתאית" על הודעות מתורגמות — לחיצה עליה מציגה את המקור.</li>
 <li>לחיצה על הודעה מציגה 4 פעולות עיקריות (השב, העתק, השמע, מקור); כל השאר תחת "⋯ עוד".</li>
 <li>תווית שפה על התמונה של כל איש קשר, אנימציית אותיות בזמן תרגום, הגדרות מסודרות בכרטיסים, מצב כהה אמיתי ומסכי היכרות למשתמשים חדשים.</li></ul>
