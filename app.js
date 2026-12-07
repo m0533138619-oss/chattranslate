@@ -335,6 +335,7 @@ async function ensureTr(m, c, lang) {
 
 /* ---------- כניסה ---------- */
 function renderLogin(mode = "in", email = "") {
+  if (!ls.get("introSeen", false)) return showIntro(() => renderLogin(mode, email));
   const titles = { in: T("signIn"), up: T("signUp"), reset: T("forgotPw") };
   $("#app").innerHTML = `${demoBar()}<div class="login">
     <div class="orbs"><span>שלום</span><span>Hello</span><span>สวัสดี</span><span>Привет</span><span>مرحبا</span><span>你好</span><span>Hola</span><span>नमस्ते</span></div>
@@ -376,11 +377,13 @@ function renderLogin(mode = "in", email = "") {
 }
 function renderProfile(email) {
   const p = me || { name: "", phone: "", lang: ls.get("ui_pick", null) || deviceLang(), email };
-  $("#app").innerHTML = `${demoBar()}<div class="top"><h1>${esc(T("profileTitle"))}</h1></div><div class="scroll" style="padding:16px">
-    <div class="f"><label>${esc(T("name"))}</label><input class="in" id="nm" value="${esc(p.name)}"></div>
+  $("#app").innerHTML = `${demoBar()}<div class="onb"><div class="onbhero"><img src="${logoSrc()}" alt=""><h1>${esc(T("welcomeTitle"))}</h1><p>${esc(T("welcomeSub"))}</p>
+    <div class="onbsteps"><span>✍️ ${esc(T("onbStep1"))}</span><span>🌐 ${esc(T("onbStep2"))}</span><span>💬 ${esc(T("onbStep3"))}</span></div></div>
+    <div class="onbcard"><h2>${esc(T("profileTitle"))}</h2>
+    <div class="f"><label>${esc(T("name"))}</label><input class="in" id="nm" value="${esc(p.name)}" placeholder="${esc(T("namePh"))}" autocomplete="name"></div>
     <div class="f"><label>${esc(T("phone"))}</label><input class="in" id="ph" type="tel" inputmode="tel" dir="ltr" value="${esc(p.phone || "")}"></div>
     <div class="f"><label>${esc(T("myLang"))}</label>${langSelect("lg", p.lang)}</div>
-    <button class="btn" id="sv">${esc(T("continue"))}</button></div>`;
+    <button class="btn grad" id="sv">${esc(T("continue"))}</button></div></div>`;
   $("#lg").onchange = async e => { await setUiLang(e.target.value); };
   $("#sv").onclick = async () => {
     const name = $("#nm").value.trim(); if (!name) return toast(T("name"));
@@ -457,9 +460,10 @@ function renderHome() {
       ${!DEMO && pushSupported() && Notification.permission === "default" && !ls.get("pushDismiss", false) ? `<div class="pushcard"><span class="pi">🔔</span><div class="grow"><b>${esc(T("pushTitle"))}</b><small>${esc(T("pushSub"))}</small></div>
         <button class="btn grad" id="pon" style="width:auto;margin:0;padding:9px 14px">${esc(T("enable"))}</button><button id="pdx" class="pdx">✕</button></div>` : ""}
       ${shown.map((c, i) => `<div class="row card" data-c="${c.id}" style="animation-delay:${Math.min(i, 12) * 35}ms">
-        ${avHtml(c, "av" + (c.kind === "direct" && st.online.has(others(c)[0]?.user_id) ? " on" : ""))}<div class="grow">
+        <div class="avw">${avHtml(c, "av" + (c.kind === "direct" && st.online.has(others(c)[0]?.user_id) ? " on" : ""))}${c.kind === "direct" && others(c)[0]?.lang && others(c)[0].lang !== me.lang ? `<span class="lbadge">${esc(others(c)[0].lang.slice(0, 2).toUpperCase())}</span>` : ""}</div><div class="grow">
         <div class="t1"><span class="nm">${esc(chatTitle(c))}</span><small>${c.my_pinned ? "📌 " : ""}${c.last ? (fmtDay(c.last.created_at) === T("today") ? fmtTime(c.last.created_at) : fmtDay(c.last.created_at)) : ""}</small></div>
         <div class="t2"><span class="pv">${esc(previewText(c.last, c)) || `<i>${esc(T("noMsgs"))}</i>`}</span>${c.unread ? `<span class="badge">${c.unread}</span>` : c.kind === "direct" ? `<span class="lang">${esc(langName(others(c)[0]?.lang))}</span>` : ""}</div></div></div>`).join("")}
+      ${!shown.length && seg === "direct" && list.length && !q ? `<div class="emptybig"><div class="eico">💬</div><h3>${esc(T("noActive"))}</h3><p>${esc(nReq ? T("noActiveReq") : T("noChats"))}</p><button class="btn grad" id="e3">＋ ${esc(T("newChat"))}</button></div>` : ""}
       ${!shown.length && seg === "group" && !q ? `<div class="emptybig"><h3>👥 ${esc(T("noGroups"))}</h3><button class="btn grad" id="e2">＋ ${esc(T("newGroup"))}</button></div>` : ""}
       ${!list.length ? `<div class="emptybig"><div class="bubbles"><span>שלום</span><span>Hello</span><span>สวัสดี</span><span>Привет</span><span>مرحبا</span><span>你好</span></div>
         <h3>${esc(T("emptyTitle"))}</h3><p>${esc(T("noChats"))}</p><button class="btn grad" id="e1">＋ ${esc(T("newChat"))}</button></div>` : ""}
@@ -469,7 +473,7 @@ function renderHome() {
   $("#hl1").onclick = langSheet;
   $("#pon") && ($("#pon").onclick = enablePush); $("#pdx") && ($("#pdx").onclick = () => { ls.set("pushDismiss", true); rerender(); });
   document.querySelector(".seg").onclick = e => { const b = e.target.closest("[data-seg]"); if (b) { st.seg = b.dataset.seg; rerender(); } };
-  $("#fab").onclick = () => seg === "group" ? newGroupSheet() : newChatSheet(); $("#e1") && ($("#e1").onclick = newChatSheet); $("#e2") && ($("#e2").onclick = newGroupSheet);
+  $("#fab").onclick = () => seg === "group" ? newGroupSheet() : newChatSheet(); $("#e1") && ($("#e1").onclick = newChatSheet); $("#e2") && ($("#e2").onclick = newGroupSheet); $("#e3") && ($("#e3").onclick = newChatSheet);
   let lp = null; const hlEl = $("#hl");
   hlEl.addEventListener("contextmenu", e => { const r = e.target.closest("[data-c]"); if (r) { e.preventDefault(); rowMenu(r.dataset.c); } });
   hlEl.addEventListener("touchstart", e => { const r = e.target.closest("[data-c]"); if (!r) return; lp = setTimeout(() => { lp = "done"; navigator.vibrate?.(20); rowMenu(r.dataset.c); }, 550); }, { passive: true });
@@ -612,7 +616,7 @@ function newGroupSheet() {
 /* ---------- מסך שיחה ---------- */
 function renderChat() {
   const c = cur, self = c.kind === "self";
-  $("#app").innerHTML = `${demoBar()}<div class="top">
+  $("#app").innerHTML = `${demoBar()}<div class="top chattop">
     <button class="ib" id="cb">${ICON.back}</button>
     <div class="hdr" id="hdr">${avHtml(c, "av", "width:40px;height:40px;font-size:16px;border-radius:14px")}
     <div class="grow"><h1 style="font-size:17px">${esc(chatTitle(c))}</h1><div class="sub" id="csub"></div></div></div>
@@ -713,17 +717,26 @@ function bubble(m) {
     if (m.text) a.push(["star", "⭐ " + T("star")]);
     if (!self) a.push(["pin", "📌 " + (c.pinned_message_id === m.id ? T("unpin") : T("pin"))]);
     a.push(["copy", T("copy")]);
-    body += `<div class="acts">${a.map(([k, l]) => `<button data-act="${k}" data-id="${m.id}">${esc(l)}</button>`).join("")}</div>`;
+    const PI = { reply: "↩️", copy: "📋", listen: "🔊", orig: "🌐", fwd: "➡️", share: "📤" }, prim = [];
+    for (const k of ["reply", "copy", "listen", mine || self ? "fwd" : "orig"]) { const i = a.findIndex(x => x[0] === k); if (i >= 0) prim.push(a.splice(i, 1)[0]); }
+    const clean = l => l.replace(/^\S+\s/u, x => /\p{Extended_Pictographic}|[↩➡]/u.test(x) ? "" : x);
+    body += `<div class="pacts">${prim.map(([k, l]) => `<button data-act="${k}" data-id="${m.id}"><span>${PI[k] || "•"}</span>${esc(clean(l))}</button>`).join("")}
+      ${a.length ? `<button data-act="more" data-id="${m.id}" class="${st.more === m.id ? "on" : ""}"><span>⋯</span>${esc(T("more"))}</button>` : ""}</div>`;
+    if (st.more === m.id && a.length) body += `<div class="acts">${a.map(([k, l]) => `<button data-act="${k}" data-id="${m.id}">${esc(l)}</button>`).join("")}</div>`;
   }
   const rx = Object.entries(m.reactions || {}); if (rx.length) { const cnt = {}; rx.forEach(([, e]) => rxList(e).forEach(x => cnt[x] = (cnt[x] || 0) + 1)); const myRx = rxList((m.reactions || {})[me.id]);
     body += `<div class="rxs">${Object.entries(cnt).map(([e, n]) => `<span class="${myRx.includes(e) ? "mine" : ""}" data-rx="${e}" data-id="${m.id}">${e}${n > 1 ? " " + n : ""}</span>`).join("")}</div>`; }
   const ticks = mine && !self ? `<span class="ticks ${isRead(m) ? "read" : ""}">${isRead(m) ? "✓✓" : "✓"}</span>` : "";
-  return `<div class="b ${mine ? "me" : "them"} ${st.highlight === m.id ? "hl" : ""}" data-mid="${m.id}" id="m-${m.id}">${who}${body}<div class="meta">${(main || m.text) ? `<button class="cpy" data-act="copy" data-id="${m.id}" title="${esc(T("copy"))}">📋 ${esc(T("copy"))}</button>` : ""}${fmtTime(m.created_at)} ${ticks}</div></div>`;
+  return `<div class="b ${mine ? "me" : "them"} ${st.highlight === m.id ? "hl" : ""}" data-mid="${m.id}" id="m-${m.id}">${who}${body}<div class="meta">${!mine && !self && m.text && m.src_lang && m.src_lang !== me.lang && main && main !== m.text ? `<button class="trtag" data-act="orig" data-id="${m.id}" title="${esc(T("showOriginal"))}">🌐 ${esc(T("fromLang", { lang: langName(m.src_lang) }))}</button>` : ""}${(main || m.text) ? `<button class="cpy" data-act="copy" data-id="${m.id}" title="${esc(T("copy"))}" aria-label="${esc(T("copy"))}">📋</button>` : ""}${m.meta?.sched ? "⏰ " : ""}${fmtTime(m.created_at)} ${ticks}</div></div>`;
 }
 function hl(s) { const t = esc(s); if (!st.search) return t; const q = esc(st.search).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); return t.replace(new RegExp(q, "gi"), x => `<span class="hl-txt">${x}</span>`); }
 function renderMsgs(toBottom) {
   const box = $("#ms"); if (!box) return; const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
   let list = msgs; if (st.search) { const q = st.search.toLowerCase(); list = msgs.filter(m => (m.text + " " + Object.values(m.translations || {}).join(" ")).toLowerCase().includes(q)); }
+  if (!list.length && !st.search && cur) { const self = cur.kind === "self"; const ex = (T(self ? "selfExamples" : "chatExamples") || "").split("|").filter(Boolean);
+    box.innerHTML = `<div class="emptychat"><div class="eico">${self ? "文" : "👋"}</div><h3>${esc(T(self ? "selfEmptyTitle" : "chatEmptyTitle"))}</h3><p>${esc(T(self ? "selfEmptySub" : "chatEmptySub"))}</p>
+      <div class="exchips">${ex.map(x => `<button data-ex="${esc(x)}">${esc(x)}</button>`).join("")}</div></div>`;
+    box.querySelectorAll("[data-ex]").forEach(b => b.onclick = ev => { ev.stopPropagation(); const t = $("#tx"); if (t) { t.value = b.dataset.ex; t.dispatchEvent(new Event("input")); t.focus(); } }); return; }
   let lastDay = ""; box.innerHTML = list.map(m => { const d = new Date(m.created_at).toDateString(); let sep = "";
     if (d !== lastDay) { lastDay = d; const lab = fmtDay(m.created_at); if (lab) sep = `<div class="day">${esc(lab)}</div>`; } return sep + bubble(m); }).join("");
   if (st.highlight) { $("#m-" + st.highlight)?.scrollIntoView({ block: "center" }); setTimeout(() => { st.highlight = null; }, 2500); }
@@ -743,6 +756,7 @@ async function msgClick(e) {
   const tb = e.target.closest("[data-task]"); if (tb) { const m = msgs.find(x => x.id === tb.dataset.task);
     const meta = { ...(m.meta || {}), done: m.meta?.done ? null : me.name }; m.meta = meta; renderMsgs(); await B.updateMessage(m.id, { meta }); return; }
   const act = e.target.closest("[data-act]");
+  if (act?.dataset.act === "more") { st.more = st.more === act.dataset.id ? null : act.dataset.id; renderMsgs(); return; }
   if (act) { const m = msgs.find(x => x.id === act.dataset.id); const k = act.dataset.act; const txt = msgText(m, cur) ?? m.text;
     if (k === "orig") { st.showOrig.has(m.id) ? st.showOrig.delete(m.id) : st.showOrig.add(m.id); renderMsgs(); }
     if (k === "listen") { const self = cur.kind === "self"; const mine = m.sender_id === me.id;
@@ -859,7 +873,7 @@ async function doSend(text, kind = "text") {
   $("#emop")?.remove();
   const tx = $("#tx"); text = text ?? tx.value.trim(); if (!text || st.busy) return;
   if (me.blocked) return toast(T("blockedMsg"));
-  const c = cur; st.busy = true; const sd = $("#sd"); if (kind === "text") { sd.innerHTML = `<span class="spin"></span>`; }
+  const c = cur; st.busy = true; const sd = $("#sd"); if (kind === "text") { sd.innerHTML = `<span class="morph"></span>`; }
   let r = { src_lang: me.lang, translations: {} };
   try { r = await translateOut(text, c); } catch (e) { console.error(e); }
   if (r.warning) {
@@ -1085,25 +1099,27 @@ function topBar(title) { return `${demoBar()}<div class="top"><button class="ib"
 function bindBack() { $("#bk") && ($("#bk").onclick = () => history.back()); }
 
 function renderSettings() {
-  $("#app").innerHTML = topBar(T("settings")) + `<div class="scroll" style="padding:14px 16px;background:#fff">
-    <div class="avpick"><label for="avf">${me.avatar ? `<img src="${esc(me.avatar)}" alt="">` : `<span style="${avStyle(me.name)}">${esc(initial(me.name))}</span>`}<i>📷</i></label>
+  $("#app").innerHTML = topBar(T("settings")) + `<div class="scroll" style="padding:14px 12px">
+    <div class="scard"><h4>👤 ${esc(T("secProfile"))}</h4><div class="avpick"><label for="avf">${me.avatar ? `<img src="${esc(me.avatar)}" alt="">` : `<span style="${avStyle(me.name)}">${esc(initial(me.name))}</span>`}<i>📷</i></label>
       <input type="file" id="avf" accept="image/*" hidden><small>${esc(T("profilePic"))}</small></div>
     <div class="f"><label>${esc(T("name"))}</label><input class="in" id="nm" value="${esc(me.name)}"></div>
     <div class="f"><label>${esc(T("phone"))}</label><input class="in" id="ph" dir="ltr" type="tel" value="${esc(me.phone || "")}"></div>
     <div class="f"><label>${esc(T("myLang"))}</label>${langSelect("lg", me.lang)}</div>
-    <button class="btn" id="sv">${esc(T("save"))}</button>
-    <div class="f" style="margin-top:16px"><label>🔑 ${esc(T("setPw"))}</label><div style="display:flex;gap:6px"><input class="in" id="npw" type="password" autocomplete="new-password" dir="ltr" placeholder="${esc(T("pwMin"))}"><button class="btn alt" style="width:auto;margin:0" id="spw">${esc(T("save"))}</button></div><small style="color:var(--mut)">${esc(T("setPwSub"))}</small></div>
+    <button class="btn" id="sv">${esc(T("save"))}</button></div>
+    <div class="scard"><h4>🔑 ${esc(T("secAccount"))}</h4><div class="f"><label>🔑 ${esc(T("setPw"))}</label><div style="display:flex;gap:6px"><input class="in" id="npw" type="password" autocomplete="new-password" dir="ltr" placeholder="${esc(T("pwMin"))}"><button class="btn alt" style="width:auto;margin:0" id="spw">${esc(T("save"))}</button></div><small style="color:var(--mut)">${esc(T("setPwSub"))}</small></div>
+    </div><div class="scard"><h4>🌐 ${esc(T("secTranslate"))}</h4>
     <label class="chk"><input type="checkbox" id="pb" ${prefs.back ? "checked" : ""}><span>${esc(T("backCheck"))}</span></label>
     <label class="chk"><input type="checkbox" id="pc" ${prefs.culture ? "checked" : ""}><span>${esc(T("culture"))}</span></label>
     <div class="f" style="margin-top:12px"><label>🚫 ${esc(T("neverTr"))}</label><small style="color:var(--mut);display:block;margin-bottom:6px">${esc(T("neverTrSub"))}</small>
       <div class="chips" id="nvl">${(prefs.never || []).map(l => `<button data-nv="${l}">${esc(langName(l))} ✕</button>`).join("")}</div>
       <div style="display:flex;gap:6px">${langSelect("nva", "en")}<button class="btn alt" style="width:auto;margin:0" id="nvb">${esc(T("add"))}</button></div></div>
-    <div class="f" style="margin-top:12px"><label>🎨 ${esc(T("theme"))}</label><div class="themes" id="thm">${Object.entries(THEMES).map(([k, t]) => `<button data-th="${k}" class="${prefs.theme === k ? "on" : ""}" style="background:${t[3]}"></button>`).join("")}</div></div>
+    </div><div class="scard"><h4>🎨 ${esc(T("secLook"))}</h4><div class="f"><label>${esc(T("theme"))}</label><div class="themes" id="thm">${Object.entries(THEMES).map(([k, t]) => `<button data-th="${k}" class="${prefs.theme === k ? "on" : ""}" style="background:${t[3]}"></button>`).join("")}</div></div>
     <label class="chk"><input type="checkbox" id="pdk" ${prefs.dark ? "checked" : ""}><span>🌙 ${esc(T("darkMode"))}</span></label>
+    </div><div class="scard"><h4>📱 ${esc(T("secApp"))}</h4>
     <div class="chk"><span class="grow">🔔 ${esc(T("notify"))}<br><small style="color:var(--mut)">${esc(!pushSupported() ? T("pushUnsupported") : Notification.permission === "granted" ? T("pushOn") : Notification.permission === "denied" ? T("pushDenied") : T("pushSub"))}</small></span><button class="btn alt" style="width:auto;margin:0" id="nt">${esc(window.Notification?.permission === "granted" ? T("pushTest") : T("enable"))}</button></div>
     ${installEvt ? `<div class="chk"><span class="grow">📲 ${esc(T("install"))}<br><small style="color:var(--mut)">${esc(T("installSub"))}</small></span><button class="btn alt" style="width:auto;margin:0" id="ins">${esc(T("install"))}</button></div>` : ""}
     <button class="btn alt" id="hp">❓ ${esc(T("help"))}</button>
-    <button class="btn alt" id="lo" style="color:#c62828">${esc(T("logout"))}</button>
+    <button class="btn alt" id="lo" style="color:#c62828">${esc(T("logout"))}</button></div>
     <p class="s" style="text-align:center;margin-top:16px">${esc(me.email || "")}</p><div style="height:90px"></div></div>${bottomNav("settings")}`;
   bindBack(); bindNav();
   $("#sv").onclick = async () => { try { me = { ...me, ...(await B.saveProfile({ name: $("#nm").value.trim() || me.name, phone: $("#ph").value.trim() || null, lang: $("#lg").value, email: me.email })) }; st.aiQ.clear(); st.trFail.clear();
@@ -1145,7 +1161,7 @@ async function enablePush() {
   if (await subscribePush(false)) toast("🔔 " + T("pushOn"));
   rerender();
 }
-function renderHelp() { $("#app").innerHTML = topBar(T("help")) + `<div class="scroll help" style="padding:6px 16px 30px;background:#fff">${UI.helpHtml || S.en.helpHtml}</div>`; bindBack(); }
+function renderHelp() { $("#app").innerHTML = topBar(T("help")) + `<div class="scroll help" style="padding:6px 16px 30px;background:var(--card)">${UI.helpHtml || S.en.helpHtml}</div>`; bindBack(); }
 
 function renderPhrases() {
   const ph = ls.get("phrases", []);
@@ -1161,7 +1177,7 @@ function renderPhrases() {
 
 function renderBroadcast() {
   const cs = contactsList();
-  $("#app").innerHTML = topBar(T("broadcast")) + `<div class="scroll" style="padding:12px 16px;background:#fff"><p class="s" style="color:var(--mut)">${esc(T("broadcastSub"))}</p>
+  $("#app").innerHTML = topBar(T("broadcast")) + `<div class="scroll" style="padding:12px 16px;background:var(--card)"><p class="s" style="color:var(--mut)">${esc(T("broadcastSub"))}</p>
     ${cs.map(c => `<label class="pick"><input type="checkbox" value="${c.user_id}" data-l="${c.lang}"> ${esc(c.name)} <span class="lang">${esc(langName(c.lang))}</span></label>`).join("") || `<div class="empty">${esc(T("noChats"))}</div>`}
     <textarea class="in" id="bt" style="margin-top:12px" placeholder="${esc(T("typeMsg"))}"></textarea><button class="btn" id="bs">${esc(T("send"))}</button></div>`;
   bindBack();
@@ -1176,7 +1192,7 @@ function renderBroadcast() {
 }
 
 function renderDocs() {
-  $("#app").innerHTML = topBar(T("docs")) + `<div class="scroll" style="padding:12px 16px;background:#fff"><p class="s" style="color:var(--mut)">${esc(T("docsSub"))}</p>
+  $("#app").innerHTML = topBar(T("docs")) + `<div class="scroll" style="padding:12px 16px;background:var(--card)"><p class="s" style="color:var(--mut)">${esc(T("docsSub"))}</p>
     <div class="f"><label>${esc(T("targetLang"))}</label>${langSelect("dl", me.lang)}</div>
     <input type="file" id="df" accept=".pdf,.docx,.txt,.md,image/*" hidden><button class="btn" id="dp">${esc(T("pickFile"))}</button><div id="dr"></div></div>`;
   bindBack();
@@ -1868,6 +1884,24 @@ function vadSegments(stream, isPaused, onBlob, maxMs = 12000) {
     if (loud) { last = now; if (!rec) { chunks = []; voiced = 0; t0 = now; rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined); rec.ondataavailable = e => e.data.size && chunks.push(e.data); rec.start(); } voiced++; }
     if (rec && (now - last > 1100 || now - t0 > maxMs)) stopSeg(); }, 100);
   return { stop() { if (done) return; done = true; clearInterval(iv); stopSeg(); ac.close?.().catch?.(() => {}); } };
+}
+
+// ===== מסכי היכרות בכניסה הראשונה =====
+function showIntro(done) {
+  const ar = document.documentElement.dir === "rtl" ? "←" : "→";
+  const sl = [["✍️", "intro1t", "intro1s", ["שלום, מה שלומך?", ar, "Hello, how are you?"]], ["🌐", "intro2t", "intro2s", ["สวัสดี", "Привет", "مرحبا", "Hola"]], ["📞", "intro3t", "intro3s", ["🎤", ar, "💬"]]];
+  let i = 0; const fin = () => { ls.set("introSeen", true); done(); };
+  const draw = () => { const [ic, t, sub, demo] = sl[i];
+    $("#app").innerHTML = `<div class="intro"><button class="iskip" id="isk">${esc(T("skip"))}</button>
+      <div class="iart"><div class="iic">${ic}</div><div class="idemo">${demo.map(x => `<span>${esc(x)}</span>`).join("")}</div></div>
+      <h1>${esc(T(t))}</h1><p>${esc(T(sub))}</p>
+      <div class="idots">${sl.map((_, j) => `<i class="${j === i ? "on" : ""}"></i>`).join("")}</div>
+      <button class="btn grad" id="inx">${esc(i < sl.length - 1 ? T("next") : T("start"))}</button></div>`;
+    $("#isk").onclick = fin; $("#inx").onclick = () => { if (i < sl.length - 1) { i++; draw(); } else fin(); };
+    let x0 = null; const box = $(".intro"); box.ontouchstart = e => x0 = e.touches[0].clientX;
+    box.ontouchend = e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) < 50) return;
+      const fwd = document.documentElement.dir === "rtl" ? dx > 0 : dx < 0; if (fwd && i < sl.length - 1) { i++; draw(); } else if (!fwd && i > 0) { i--; draw(); } }; };
+  draw();
 }
 
 (async function boot() {

@@ -41,6 +41,13 @@ S.en = {
   lecture:"Translated lecture", lectureSub2:"Speak to a crowd — each hears his language", lectureSub:"You speak, and everyone who scans your code sees live subtitles in his own language (and can hear them read aloud). Good for a lesson, a tour, a meeting or an event.",
   lectureStart:"I'm the speaker — start", lectureJoin:"Join a lecture", join:"Join", lectureCode:"Room code", listeners:"listening", lectureSpeak:"Start speaking — your sentences will appear here and be sent to the listeners.", lectureWait:"Waiting for the speaker…",
   lectureEnded:"The speaker ended the lecture", lectureCtx:"Live lecture / talk to an audience", lectureInvite:"Join my translated lecture on ChatTranslate (code {code}): {link}",
+  more:"More", fromLang:"from {lang}", noActive:"No active chats yet", noActiveReq:"You have new messages waiting under \"Requests\".",
+  chatEmptyTitle:"Say hello!", chatEmptySub:"Write in your language — the other side will read it in his. Tap a sentence to start:", chatExamples:"Hello! How are you?|Nice to meet you|What time do we meet?|Thank you very much",
+  selfEmptyTitle:"Your personal translator", selfEmptySub:"Write or speak anything and get it translated at once. Try:", selfExamples:"Where is the bus station?|How much does it cost?|I need a doctor|Thank you very much",
+  welcomeTitle:"Welcome!", welcomeSub:"One last step and you can start talking with anyone in the world.", onbStep1:"You write in your language", onbStep2:"We translate", onbStep3:"He reads in his",
+  namePh:"Your name, as others will see it", secProfile:"My profile", secAccount:"Account", secTranslate:"Translation", secLook:"Look", secApp:"App",
+  intro1t:"Write in your language", intro1s:"Type, record or speak — exactly like you are used to. No need to know any other language.", intro2t:"Everyone reads in his own language", intro2s:"Thai, Russian, Arabic or Spanish — each side gets the message translated, naturally and at once.",
+  intro3t:"Talk, call and understand", intro3s:"Voice messages, calls with live subtitles, photos of signs and documents — everything gets translated.", next:"Next", start:"Let's start",
   appLogo:"App picture", appLogoSub:"Shown on the login screen and at the top of the app, for everyone", resetLogo:"Back to default",
   signIn:"Log in", signUp:"Sign up", createAccount:"Create account", password:"Password", password2:"Repeat password", pwMin:"At least 6 characters",
   pwMismatch:"The passwords don't match", forgotPw:"Forgot password?", sendReset:"Send me a reset link", resetSent:"We sent you an email with a link to set a new password. Check spam too.",
@@ -100,7 +107,11 @@ S.en = {
   members:"{n} members", you:"You", error:"Something went wrong. Try again.", noChats:"No chats yet — press + to start",
   addContact:"Add contact", invite:"Invite", contacts:"Contacts", install:"Install the app",
   installSub:"Add to home screen for an icon like a regular app", loading:"Loading…",
-  helpHtml:`<h3>New in update 10</h3><ul>
+  helpHtml:`<h3>New in update 12 — new look</h3><ul>
+<li>A cleaner chat: white top bar, a subtle letters wallpaper, and a small "🌐 from Thai" tag on translated messages — tap it to see the original.</li>
+<li>Tapping a message shows 4 main actions (reply, copy, listen, original); everything else is under "⋯ More".</li>
+<li>Your language badge on each contact's picture, a letters animation while translating, settings arranged in cards, a real dark mode, and welcome screens for new users.</li></ul>
+<h3>New in update 10</h3><ul>
 <li><b>🎓 Translated lecture</b> — Tools → "Translated lecture" → "I'm the speaker". A QR and a code appear; listeners scan it (or type the code) and see your words live in their own language, with optional read-aloud. ⏸️ pauses, ■ ends.</li>
 <li><b>⏰ Scheduled message</b> — 📎 → "Scheduled message": write, pick a time, and it is translated and sent automatically (even if your phone is off). The list in the same window lets you cancel.</li>
 <li><b>🧠 Mind map</b> — ⋮ in a chat → "Mind map of the chat": the main topics and what was said in each, as a map.</li>
@@ -166,6 +177,13 @@ S.he = {
   lecture:"הרצאה מתורגמת", lectureSub2:"מדברים לקהל — כל אחד שומע בשפה שלו", lectureSub:"אתה מדבר, וכל מי שסורק את הקוד שלך רואה כתוביות חיות בשפה שלו (ויכול לשמוע אותן בהקראה). מתאים לשיעור, סיור, אסיפה או אירוע.",
   lectureStart:"אני המרצה — התחל", lectureJoin:"הצטרפות להרצאה", join:"הצטרף", lectureCode:"קוד החדר", listeners:"מאזינים", lectureSpeak:"התחל לדבר — המשפטים שלך יופיעו כאן ויישלחו למאזינים.", lectureWait:"ממתין למרצה…",
   lectureEnded:"המרצה סיים את ההרצאה", lectureCtx:"Live lecture / talk to an audience", lectureInvite:"הצטרף להרצאה המתורגמת שלי ב-ChatTranslate (קוד {code}): {link}",
+  more:"עוד", fromLang:"מ{lang}", noActive:"אין עדיין שיחות פעילות", noActiveReq:"יש לך הודעות חדשות שממתינות בלשונית \"בקשות\".",
+  chatEmptyTitle:"תגיד שלום!", chatEmptySub:"כותבים בשפה שלך — הצד השני יקרא בשפה שלו. לחץ על משפט כדי להתחיל:", chatExamples:"שלום! מה שלומך?|נעים להכיר|באיזו שעה נפגשים?|תודה רבה",
+  selfEmptyTitle:"המתרגם האישי שלך", selfEmptySub:"כתוב או אמור כל דבר ותקבל תרגום מיד. נסה למשל:", selfExamples:"איפה התחנה המרכזית?|כמה זה עולה?|אני צריך רופא|תודה רבה",
+  welcomeTitle:"ברוך הבא!", welcomeSub:"עוד צעד קטן ואפשר להתחיל לדבר עם כל אחד בעולם.", onbStep1:"אתה כותב בשפה שלך", onbStep2:"אנחנו מתרגמים", onbStep3:"הוא קורא בשלו",
+  namePh:"השם שלך, כמו שאחרים יראו אותו", secProfile:"הפרופיל שלי", secAccount:"חשבון", secTranslate:"תרגום", secLook:"מראה", secApp:"אפליקציה",
+  intro1t:"כותבים בשפה שלך", intro1s:"מקלידים, מקליטים או מדברים — בדיוק כמו שאתה רגיל. לא צריך לדעת אף שפה אחרת.", intro2t:"כל אחד קורא בשפה שלו", intro2s:"תאית, רוסית, ערבית או ספרדית — כל צד מקבל את ההודעה מתורגמת, טבעית ומיד.",
+  intro3t:"מדברים, מתקשרים ומבינים", intro3s:"הודעות קוליות, שיחות עם כתוביות חיות, צילום של שלטים ומסמכים — הכל מתורגם.", next:"הבא", start:"בוא נתחיל",
   appLogo:"תמונת האפליקציה", appLogoSub:"מופיעה במסך הכניסה ולמעלה באפליקציה — אצל כולם", resetLogo:"חזרה לברירת מחדל",
   signIn:"כניסה", signUp:"הרשמה", createAccount:"יצירת חשבון", password:"סיסמה", password2:"הסיסמה שוב", pwMin:"לפחות 6 תווים",
   pwMismatch:"הסיסמאות לא זהות", forgotPw:"שכחתי סיסמה", sendReset:"שלחו לי קישור לאיפוס", resetSent:"שלחנו לך מייל עם קישור לבחירת סיסמה חדשה. כדאי לבדוק גם בספאם.",
@@ -225,7 +243,11 @@ S.he = {
   members:"{n} משתתפים", you:"אתה", error:"משהו השתבש. נסה שוב.", noChats:"עדיין אין שיחות — לחץ + כדי להתחיל",
   addContact:"הוספת איש קשר", invite:"הזמנה", contacts:"אנשי קשר", install:"התקנת האפליקציה",
   installSub:"הוספה למסך הבית — אייקון כמו אפליקציה רגילה", loading:"טוען…",
-  helpHtml:`<h3>חדש בעדכון 10</h3><ul>
+  helpHtml:`<h3>חדש בעדכון 12 — מראה חדש</h3><ul>
+<li>שיחה נקייה יותר: פס עליון לבן, רקע עדין של אותיות, ותווית קטנה "🌐 מתאית" על הודעות מתורגמות — לחיצה עליה מציגה את המקור.</li>
+<li>לחיצה על הודעה מציגה 4 פעולות עיקריות (השב, העתק, השמע, מקור); כל השאר תחת "⋯ עוד".</li>
+<li>תווית שפה על התמונה של כל איש קשר, אנימציית אותיות בזמן תרגום, הגדרות מסודרות בכרטיסים, מצב כהה אמיתי ומסכי היכרות למשתמשים חדשים.</li></ul>
+<h3>חדש בעדכון 10</h3><ul>
 <li><b>🎓 הרצאה מתורגמת</b> — כלים ← "הרצאה מתורגמת" ← "אני המרצה". מופיעים QR וקוד; המאזינים סורקים (או מקלידים את הקוד) ורואים את הדברים שלך בזמן אמת בשפה שלהם, עם אפשרות הקראה. ⏸️ עוצר, ■ מסיים.</li>
 <li><b>⏰ הודעה מתוזמנת</b> — 📎 ← "הודעה מתוזמנת": כותבים, בוחרים שעה, וההודעה מתורגמת ונשלחת לבד (גם אם הטלפון כבוי). באותו חלון יש רשימה עם אפשרות ביטול.</li>
 <li><b>🧠 מפת חשיבה</b> — ⋮ בשיחה ← "מפת חשיבה של השיחה": הנושאים העיקריים ומה נאמר בכל אחד, בצורת מפה.</li>
