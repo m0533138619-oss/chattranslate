@@ -99,6 +99,9 @@ function RealBackend() {
       if (error) throw error; if (data?.error) throw new Error(data.error); return data;
     },
     async react(mid, e) { return ok(await sb.rpc("react", { mid, e })); },
+    async schedule(row) { return ok(await sb.from("scheduled_messages").insert(row).select().single()); },
+    async listSched(chatId) { return ok(await sb.from("scheduled_messages").select("*").eq("chat_id", chatId).order("send_at")); },
+    async delSched(id) { ok(await sb.from("scheduled_messages").delete().eq("id", id)); },
     presence(cb) {
       const ch = sb.channel("online", { config: { presence: { key: uid } } });
       ch.on("presence", { event: "sync" }, () => cb(new Set(Object.keys(ch.presenceState())))).subscribe(async st => { if (st === "SUBSCRIBED") await ch.track({ at: Date.now() }); });
@@ -187,6 +190,9 @@ function DemoBackend() {
     async upload(blob) { return new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); }); },
     subscribe(h) { H = h; },
     joinTyping(_, cb) { typingCb = cb; }, leaveTyping() { typingCb = null; }, sendTyping() {}, callCh() { return { send() {}, close() {} }; },
+    async schedule(row) { const x = { id: rid(), ...row }; (db.sched ||= []).push(x); save(); setTimeout(async () => { if (!(db.sched || []).some(y => y.id === x.id)) return; db.sched = db.sched.filter(y => y.id !== x.id); save();
+      const m = await this.sendMessage({ chat_id: x.chat_id, kind: "text", text: x.text, src_lang: x.src_lang, translations: x.translations, meta: { sched: true } }); H?.msg(m, "INSERT"); }, Math.max(1000, new Date(x.send_at) - Date.now())); return x; },
+    async listSched(chatId) { return (db.sched || []).filter(x => x.chat_id === chatId); }, async delSched(id) { db.sched = (db.sched || []).filter(x => x.id !== id); save(); },
     async ai(action, b) {
       await sleep(450);
       if (action === "translate") { const tr = {}; (b.targets || []).forEach(l => tr[l] = l === b.src_hint ? b.text : fake(b.text, l));
@@ -200,6 +206,7 @@ function DemoBackend() {
       if (action === "translit") return { text: "(הדגמה) סוואדי קראפ" };
       if (action === "object") return { items: [{ name: "כוס", translation: "cup", translit: "קאפ" }] };
       if (action === "link") return { title: "Demo page", summary: "(הדגמה) סיכום הדף" };
+      if (action === "mindmap") return { center: "(הדגמה) עבודה מחר", branches: [{ title: "שעות", items: ["מתחילים בשמונה", "הפסקה בעשר"] }, { title: "מקום", items: ["האתר בצפון"] }, { title: "משימות", items: ["להביא כלים", "לאשר תשלום"] }] };
       if (action === "subs") return { lines: [{ s: 0.5, e: 3, o: "Hello and welcome", t: "(הדגמה) שלום וברוכים הבאים" }, { s: 4, e: 7.5, o: "Today we will learn", t: "(הדגמה) היום נלמד" }] };
       if (action === "doc") return { title: "Demo", html: "<h2>(הדגמה)</h2><p>כאן יופיע המסמך המתורגם, עם כותרות, פסקאות וטבלאות.</p>" };
       return {};
@@ -208,7 +215,7 @@ function DemoBackend() {
     async savePush() {},
     async touch() {}, async isAdmin() { return true; },
     async listContacts() { return db.contacts || []; },
-    async react(mid, e) { const m = db.messages.find(x => x.id === mid); m.reactions = { ...(m.reactions || {}) }; if (m.reactions[myId] === e || !e) delete m.reactions[myId]; else m.reactions[myId] = e; save(); H?.msg({ ...m }, "UPDATE"); return m.reactions; },
+    async react(mid, e) { const m = db.messages.find(x => x.id === mid); m.reactions = { ...(m.reactions || {}) }; if (!e) delete m.reactions[myId]; else m.reactions[myId] = e; save(); H?.msg({ ...m }, "UPDATE"); return m.reactions; },
     async purge() {}, presence(cb) { cb(new Set(["u2"])); }, async lastSeen() { return new Date(Date.now() - 3600e3).toISOString(); },
     async setMember(chatId, patch) { const m = db.members.find(x => x.chat_id === chatId && x.user_id === myId); Object.assign(m, patch); save(); },
     async saveContact(c) { db.contacts = (db.contacts || []).filter(x => x.phone !== c.phone); db.contacts.push(c); save(); return c; },
@@ -412,6 +419,7 @@ async function startApp() {
   // פרמטרים בכתובת: הוספה מ-QR/הזמנה, פתיחת שיחה מהתראה, שיתוף מאפליקציה אחרת
   const q = new URLSearchParams(location.search); const pend = ls.get("pending_add", null);
   const add = q.get("add") || pend; if (add && add !== me.id) { ls.set("pending_add", null); askContext(async ctx => openChat(await B.openDirect(add, ctx))); }
+  const lec = q.get("lecture") || ls.get("pending_lecture", null); if (lec) { ls.set("pending_lecture", null); st.lect = null; st.lectJoin = lec; nav("lecture"); }
   if (q.get("chat")) openChat(q.get("chat"));
   const sh = q.get("text") || q.get("title"); if (sh) showShared([q.get("title"), q.get("text"), q.get("url")].filter(Boolean).join("\n"));
   if (q.toString()) history.replaceState({ v: "home" }, "", location.pathname);
@@ -486,7 +494,7 @@ function rowMenu(id) {
 }
 function renderTools() {
   const tools = [["cam", "📷", T("liveCam"), T("liveCamSub"), "#7c3aed,#db2777"], ["docs", "📄", T("docs"), T("docsSub"), "#2563eb,#06b6d4"],
-    ["broadcast", "📣", T("broadcast"), T("broadcastSub"), "#ea580c,#facc15"], ["phrases", "⭐", T("phrases"), T("phrasesSub"), "#059669,#84cc16"], ["vsub", "🎬", T("vsub"), T("vsubSub2"), "#dc2626,#7c3aed"], ["words", "📚", T("myWords"), T("myWordsSub"), "#db2777,#f97316"],
+    ["broadcast", "📣", T("broadcast"), T("broadcastSub"), "#ea580c,#facc15"], ["phrases", "⭐", T("phrases"), T("phrasesSub"), "#059669,#84cc16"], ["vsub", "🎬", T("vsub"), T("vsubSub2"), "#dc2626,#7c3aed"], ["lecture", "🎓", T("lecture"), T("lectureSub2"), "#0f766e,#2563eb"], ["words", "📚", T("myWords"), T("myWordsSub"), "#db2777,#f97316"],
     ["qr", "🔳", T("myQr"), T("myQrSub"), "#0891b2,#6366f1"], ["help", "❓", T("help"), T("helpSub"), "#64748b,#94a3b8"]];
   if (me.isAdmin) tools.push(["admin", "🛡️", T("admin"), T("adminSub"), "#111827,#4f46e5"]);
   $("#app").innerHTML = `${demoBar()}<header class="hero2 small"><div class="hrow"><div class="grow"><div class="brand">${esc(T("tabTools"))}</div><div class="hi">${esc(T("toolsSub"))}</div></div>
@@ -517,9 +525,11 @@ function homeMenu() {
 }
 
 function langSheet() {
-  sheet(`<h2>🌐 ${esc(T("myLang"))}</h2><p class="s">${esc(T("langSub"))}</p><input class="in" id="lq" placeholder="${esc(T("search"))}">
+  const sug = suggestLangs().filter(l => l !== me.lang);
+  sheet(`<h2>🌐 ${esc(T("myLang"))}</h2><p class="s">${esc(T("langSub"))}</p>${sug.length ? `<div class="s" style="margin:4px 0">${esc(T("suggested"))}: <span class="langgrid" style="display:inline-flex;gap:6px;flex-wrap:wrap" id="lsug">${sug.map(c => `<button data-l="${c}">⭐ ${esc(langName(c))}</button>`).join("")}</span></div>` : ""}<input class="in" id="lq" placeholder="${esc(T("search"))}">
     <div class="langgrid" id="lgd">${LANGS.map(([c, n]) => `<button data-l="${c}" class="${c === me.lang ? "on" : ""}">${esc(n)}</button>`).join("")}</div>`, o => {
     $("#lq").oninput = e => { const q = e.target.value.toLowerCase(); o.querySelectorAll("[data-l]").forEach(b => b.style.display = (b.textContent + b.dataset.l).toLowerCase().includes(q) ? "" : "none"); };
+    $("#lsug") && ($("#lsug").onclick = e => $("#lgd").onclick(e));
     $("#lgd").onclick = async e => { const b = e.target.closest("[data-l]"); if (!b) return; closeSheet();
       try { me = { ...me, ...(await B.saveProfile({ name: me.name, phone: me.phone, email: me.email, lang: b.dataset.l })) }; } catch (x) { return toast(x.message || T("error")); }
       st.aiQ.clear(); st.trFail.clear(); await setUiLang(me.lang); rerender(); toast("🌐 " + langName(me.lang)); };
@@ -705,8 +715,8 @@ function bubble(m) {
     a.push(["copy", T("copy")]);
     body += `<div class="acts">${a.map(([k, l]) => `<button data-act="${k}" data-id="${m.id}">${esc(l)}</button>`).join("")}</div>`;
   }
-  const rx = Object.entries(m.reactions || {}); if (rx.length) { const cnt = {}; rx.forEach(([, e]) => cnt[e] = (cnt[e] || 0) + 1);
-    body += `<div class="rxs">${Object.entries(cnt).map(([e, n]) => `<span class="${(m.reactions || {})[me.id] === e ? "mine" : ""}" data-rx="${e}" data-id="${m.id}">${e}${n > 1 ? " " + n : ""}</span>`).join("")}</div>`; }
+  const rx = Object.entries(m.reactions || {}); if (rx.length) { const cnt = {}; rx.forEach(([, e]) => rxList(e).forEach(x => cnt[x] = (cnt[x] || 0) + 1)); const myRx = rxList((m.reactions || {})[me.id]);
+    body += `<div class="rxs">${Object.entries(cnt).map(([e, n]) => `<span class="${myRx.includes(e) ? "mine" : ""}" data-rx="${e}" data-id="${m.id}">${e}${n > 1 ? " " + n : ""}</span>`).join("")}</div>`; }
   const ticks = mine && !self ? `<span class="ticks ${isRead(m) ? "read" : ""}">${isRead(m) ? "✓✓" : "✓"}</span>` : "";
   return `<div class="b ${mine ? "me" : "them"} ${st.highlight === m.id ? "hl" : ""}" data-mid="${m.id}" id="m-${m.id}">${who}${body}<div class="meta">${(main || m.text) ? `<button class="cpy" data-act="copy" data-id="${m.id}" title="${esc(T("copy"))}">📋 ${esc(T("copy"))}</button>` : ""}${fmtTime(m.created_at)} ${ticks}</div></div>`;
 }
@@ -721,8 +731,9 @@ function renderMsgs(toBottom) {
 }
 async function msgClick(e) {
   const rxe = e.target.closest("[data-rx]"); if (rxe) { const m = msgs.find(x => x.id === rxe.dataset.id); const em = rxe.dataset.rx;
-    const r = { ...(m.reactions || {}) }; if (r[me.id] === em) delete r[me.id]; else r[me.id] = em; m.reactions = r; st.open = null; renderMsgs();
-    try { m.reactions = await B.react(m.id, em) || r; } catch (x) { console.error(x); } return; }
+    const r = { ...(m.reactions || {}) }; let l = rxList(r[me.id]); l = l.includes(em) ? l.filter(x => x !== em) : [...l, em].slice(-6); const nv = l.join(",");
+    if (nv) r[me.id] = nv; else delete r[me.id]; m.reactions = r; st.open = null; renderMsgs();
+    try { m.reactions = await B.react(m.id, nv) || r; } catch (x) { console.error(x); } return; }
   const gq = e.target.closest(".quote[data-goto]"); if (gq) { st.highlight = gq.dataset.goto; renderMsgs(); return; }
   const rt = e.target.closest("[data-retry]"); if (rt) { const m = msgs.find(x => x.id === rt.dataset.retry);
     const self = cur.kind === "self"; const lang = self ? (m.src_lang && m.src_lang !== me.lang ? me.lang : (cur.self_target_lang || "en")) : me.lang;
@@ -789,13 +800,14 @@ async function ocrMessage(m) {
 function chatMenu() {
   sheet(`<div class="menu">
     <button data-k="sum"><span class="e">📝</span>${esc(T("summary"))}</button>
+    <button data-k="mm"><span class="e">🧠</span>${esc(T("mindmap"))}</button>
     <button data-k="find"><span class="e">🔍</span>${esc(T("searchIn"))}</button>
     ${cur.kind !== "self" ? `<button data-k="set"><span class="e">⚙️</span>${esc(T("chatSettings"))}</button>` : ""}
     <button data-k="f2f"><span class="e">🗣️</span>${esc(T("faceToFace"))}</button>
     ${cur.kind !== "self" ? `<button data-k="trd"><span class="e">🌐</span>${esc(T("trDisplay"))}</button>` : ""}
     <button data-k="exp"><span class="e">📤</span>${esc(T("exportChat"))}</button></div>`, o => o.onclick = e => {
     const b = e.target.closest("[data-k]"); if (!b) return; closeSheet(); const k = b.dataset.k; if (k === "trd") trDisplaySheet(); if (k === "exp") exportChat();
-    if (k === "sum") showSummary(); if (k === "find") { st.searchOpen = true; renderChat(); } if (k === "set") chatSettings(); if (k === "f2f") nav("f2f"); });
+    if (k === "sum") showSummary(); if (k === "mm") showMindmap(); if (k === "find") { st.searchOpen = true; renderChat(); } if (k === "set") chatSettings(); if (k === "f2f") nav("f2f"); });
 }
 async function showSummary() {
   sheet(`<h2>${esc(T("summaryTitle"))}</h2><div id="sm"><span class="spin"></span></div>`);
@@ -825,10 +837,11 @@ function attachSheet() {
     <button data-k="img"><span class="e">🖼️</span>${esc(T("photo"))}</button>
     <button data-k="cam"><span class="e">🔤</span>${esc(T("photoTr"))}</button>
     <button data-k="dict"><span class="e">🎙️</span>${esc(T("dictate"))}</button>
+    ${cur.kind !== "self" ? `<button data-k="sched"><span class="e">⏰</span>${esc(T("schedule"))}</button>` : ""}
     <button data-k="loc"><span class="e">📍</span>${esc(T("location"))}</button>
     ${cur.kind !== "self" ? `<button data-k="task"><span class="e">✅</span>${esc(T("task"))}</button>` : ""}</div>`, o => o.onclick = e => {
     const b = e.target.closest("[data-k]"); if (!b) return; closeSheet(); const k = b.dataset.k;
-    if (k === "file") $("#ffile").click(); if (k === "img") $("#fimg").click(); if (k === "cam") $("#fcam").click(); if (k === "loc") sendLocation(); if (k === "task") taskSheet(); if (k === "dict") startDictation(); });
+    if (k === "file") $("#ffile").click(); if (k === "img") $("#fimg").click(); if (k === "cam") $("#fcam").click(); if (k === "loc") sendLocation(); if (k === "task") taskSheet(); if (k === "dict") startDictation(); if (k === "sched") schedSheet(); });
 }
 function taskSheet() {
   sheet(`<h2>✅ ${esc(T("task"))}</h2><textarea class="in" id="tk" placeholder="${esc(T("taskPh"))}"></textarea><button class="btn" id="tks">${esc(T("send"))}</button>`, () => {
@@ -1237,20 +1250,23 @@ function renderScan() {
 /* פנים מול פנים */
 function renderF2F() {
   const otherLang = cur && cur.kind !== "self" ? (others(cur)[0]?.lang || "en") : (cur?.self_target_lang || "en");
-  $("#app").innerHTML = topBar(T("faceToFace")) + `<div class="f2fctl"><span>🔠</span><input type="range" id="fsz" min="16" max="40" value="${prefs.f2fSize}"><label class="chk" style="margin:0;padding:0;border:0"><input type="checkbox" id="fau" ${prefs.f2fAuto ? "checked" : ""}><span>🔊 ${esc(T("autoRead"))}</span></label></div><div class="f2f" style="--fs:${prefs.f2fSize}px">
+  $("#app").innerHTML = topBar(T("faceToFace")) + `<div class="f2fctl"><span>🔠</span><input type="range" id="fsz" min="16" max="40" value="${prefs.f2fSize}"><label class="chk" style="margin:0;padding:0;border:0"><input type="checkbox" id="fau" ${prefs.f2fAuto ? "checked" : ""}><span>🔊 ${esc(T("autoRead"))}</span></label><label class="chk" style="margin:0;padding:0;border:0"><input type="checkbox" id="fdet" ${prefs.f2fDetect ? "checked" : ""}><span>🤖 ${esc(T("autoDetect"))}</span></label></div><div class="f2f" style="--fs:${prefs.f2fSize}px">
     <div class="half top" data-side="a">${langSelect("la", otherLang)}<div class="said" id="sa"></div><div class="heard" id="ha">${esc(T("f2fSub"))}</div><button class="mic" data-mic="a">🎤</button></div>
     <div class="half" data-side="b">${langSelect("lb", me.lang)}<div class="said" id="sb"></div><div class="heard" id="hb">${esc(T("tapSpeak"))}</div><button class="mic" data-mic="b">🎤</button></div></div>`;
   bindBack(); let R = null, side = null;
   $("#fsz").oninput = e => { prefs.f2fSize = +e.target.value; savePrefs(); $(".f2f").style.setProperty("--fs", prefs.f2fSize + "px"); };
   $("#fau").onchange = e => { prefs.f2fAuto = e.target.checked; savePrefs(); };
+  $("#fdet").onchange = e => { prefs.f2fDetect = e.target.checked; savePrefs(); if (prefs.f2fDetect) toast(T("autoDetectSub"), 3500); };
   $(".f2f").onclick = async e => { const sy = e.target.closest("[data-say]"); if (sy) { const h = $("#h" + sy.dataset.say); return speak(h.dataset.tr, h.dataset.l); }
     const b = e.target.closest("[data-mic]"); if (!b) return;
-    if (R) { const s = side; const rr = R; R = null; b.classList.remove("rec");
+    if (R) { let s = side; const rr = R; R = null; b.classList.remove("rec");
       await new Promise(res => { rr.r.onstop = res; rr.r.stop(); }); rr.s.getTracks().forEach(t => t.stop());
-      const from = $("#l" + s).value, to = $("#l" + (s === "a" ? "b" : "a")).value, o = s === "a" ? "b" : "a";
+      let from = $("#l" + s).value, to = $("#l" + (s === "a" ? "b" : "a")).value, o = s === "a" ? "b" : "a";
       $("#s" + s).innerHTML = `<span class="spin"></span>`;
       try { const blob = new Blob(rr.chunks, { type: rr.mime });
-        const r = await B.ai("voice", { ...(await audioForAi(blob)), targets: [to], src_hint: from, context: cur?.context });
+        const det = prefs.f2fDetect, r = await B.ai("voice", { ...(await audioForAi(blob)), targets: det ? [$("#la").value, $("#lb").value] : [to], src_hint: det ? "" : from, context: cur?.context });
+        if (det) { const sl = (r.src_lang || "").slice(0, 2), ns = sl && sl === $("#lb").value.slice(0, 2) ? "b" : sl && sl === $("#la").value.slice(0, 2) ? "a" : s;
+          if (ns !== s) { $("#s" + s).textContent = ""; s = ns; o = s === "a" ? "b" : "a"; from = $("#l" + s).value; to = $("#l" + o).value; } }
         $("#s" + s).textContent = r.transcript || ""; const tr = r.translations?.[to] || ""; $("#s" + o).textContent = tr; $("#h" + o).innerHTML = `<button class="pill dark" data-say="${o}">🔊</button>`; $("#h" + o).dataset.tr = tr; $("#h" + o).dataset.l = to; if (prefs.f2fAuto) speak(tr, to);
       } catch { $("#s" + s).textContent = T("error"); }
       return; }
@@ -1497,9 +1513,9 @@ function convLine(text) { if (!text || !me) return ""; const out = []; const to 
 /* ---------- הפעלה ---------- */
 function rerender() {
   if (!me) return;
-  if (view !== "chat" && view !== "f2f") B.leaveTyping();
+  if (view !== "chat" && view !== "f2f") B.leaveTyping(); if (view !== "lecture" && st.lect) leaveLecture();
   ({ home: renderHome, chat: () => cur ? renderChat() : renderHome(), settings: renderSettings, help: renderHelp, phrases: renderPhrases,
-     broadcast: renderBroadcast, docs: renderDocs, cam: renderCam, scan: renderScan, f2f: renderF2F, admin: renderAdmin, info: renderInfo, words: renderWords, vsub: renderVsub }[view] || renderHome)();
+     broadcast: renderBroadcast, docs: renderDocs, cam: renderCam, scan: renderScan, f2f: renderF2F, admin: renderAdmin, info: renderInfo, words: renderWords, vsub: renderVsub, lecture: renderLecture }[view] || renderHome)();
 }
 
 // ===== שיחות קול מתורגמות (WebRTC + כתוביות מתורגמות) =====
@@ -1728,11 +1744,137 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-vsub
   st.vsub = { lang: me.lang, cues: [], orig: false, url: b.dataset.vsub, name: b.dataset.vname || "video" }; nav("vsub"); }, true);
 document.addEventListener("fullscreenchange", () => syncTrack());
 
+// ===== כמה תגובות לאותה הודעה =====
+const rxList = v => (v || "").split(",").filter(Boolean);
+
+// ===== הודעה מתוזמנת =====
+function schedSheet() {
+  const c = cur; const d = new Date(Date.now() + 3600e3); d.setSeconds(0, 0);
+  const loc = new Date(d - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16);
+  sheet(`<h2>⏰ ${esc(T("schedule"))}</h2><p class="s">${esc(T("scheduleSub"))}</p>
+    <textarea class="in" id="sct" rows="3" placeholder="${esc(T("typeMsg"))}">${esc($("#tx")?.value || "")}</textarea>
+    <div class="f"><label>${esc(T("sendAt"))}</label><input class="in" type="datetime-local" id="scw" value="${loc}"></div>
+    <button class="btn grad" id="scs">⏰ ${esc(T("scheduleBtn"))}</button><h3 style="margin:16px 0 4px">${esc(T("scheduled"))}</h3><div id="scl"><span class="spin"></span></div>`, async () => {
+    const draw = async () => { const l = await B.listSched(c.id).catch(() => []);
+      $("#scl") && ($("#scl").innerHTML = l.length ? l.map(x => `<div class="row" style="border-radius:12px;margin-bottom:6px"><div class="grow"><div class="t1"><b>${esc(new Date(x.send_at).toLocaleString())}</b></div><div class="t2" style="white-space:normal">${esc(x.text)}</div></div><button class="ib" data-sdel="${x.id}">🗑️</button></div>`).join("") : `<p class="s">${esc(T("noScheduled"))}</p>`); };
+    draw();
+    $("#scl").onclick = async e => { const b = e.target.closest("[data-sdel]"); if (!b) return; await B.delSched(b.dataset.sdel).catch(() => toast(T("error"))); draw(); };
+    $("#scs").onclick = async () => { const text = $("#sct").value.trim(), when = new Date($("#scw").value); if (!text) return;
+      if (!(when > Date.now() + 30e3)) return toast(T("schedPast"));
+      $("#scs").disabled = true; $("#scs").innerHTML = `<span class="spin"></span>`;
+      try { const r = await translateOut(text, c).catch(() => ({ src_lang: me.lang, translations: {} }));
+        await B.schedule({ chat_id: c.id, text, src_lang: r.src_lang || me.lang, translations: r.translations || {}, send_at: when.toISOString() });
+        if ($("#tx") && $("#tx").value.trim() === text) $("#tx").value = ""; toast("⏰ " + T("schedOk") + " " + when.toLocaleString(), 3500); closeSheet();
+      } catch (e) { console.error(e); toast(T("error")); $("#scs").disabled = false; $("#scs").textContent = "⏰ " + T("scheduleBtn"); } };
+  });
+}
+
+// ===== סיכום שיחה כמפת חשיבה =====
+async function showMindmap() {
+  sheet(`<h2>🧠 ${esc(T("mindmap"))}</h2><div id="mmx"><span class="spin"></span> ${esc(T("mindmapWait"))}</div>`);
+  try { const r = await B.ai("mindmap", { history: historyFor(cur, 150), lang: me.lang });
+    const cols = ["#7c3aed", "#db2777", "#2563eb", "#059669", "#ea580c", "#0891b2", "#ca8a04"];
+    const br = (r.branches || []).slice(0, 7);
+    const html = `<div class="mm"><div class="mmc">${esc(r.center || chatTitle(cur))}</div><div class="mmb">${br.map((b, i) => `<div class="mmn" style="--c:${cols[i % cols.length]}"><b>${esc(b.title || "")}</b>${(b.items || []).slice(0, 6).map(t => `<span>${esc(t)}</span>`).join("")}</div>`).join("")}</div></div>
+      <button class="btn alt" id="mmcp">📋 ${esc(T("copy"))}</button>`;
+    $("#mmx") && ($("#mmx").innerHTML = html);
+    $("#mmcp") && ($("#mmcp").onclick = () => { const t = `${r.center}\n` + br.map(b => `• ${b.title}\n` + (b.items || []).map(x => `   – ${x}`).join("\n")).join("\n");
+      navigator.clipboard?.writeText(t).then(() => toast(T("copied"))).catch(() => {}); });
+  } catch (e) { console.error(e); $("#mmx") && ($("#mmx").textContent = T("error")); }
+}
+
+// ===== הצעת שפה לפי המכשיר והאזור =====
+function suggestLangs() {
+  const TZ = { "Asia/Jerusalem": "he", "Asia/Tel_Aviv": "he", "Asia/Bangkok": "th", "Europe/Moscow": "ru", "Europe/Kiev": "uk", "Europe/Kyiv": "uk", "Asia/Manila": "tl", "Asia/Kolkata": "hi", "Asia/Shanghai": "zh",
+    "Europe/Paris": "fr", "Europe/Berlin": "de", "Europe/Madrid": "es", "Europe/Rome": "it", "America/Mexico_City": "es", "America/Sao_Paulo": "pt", "Europe/Bucharest": "ro", "Asia/Tokyo": "ja", "Asia/Seoul": "ko",
+    "Africa/Addis_Ababa": "am", "Asia/Tashkent": "uz", "Asia/Ho_Chi_Minh": "vi", "Asia/Jakarta": "id", "Europe/Istanbul": "tr", "Asia/Dubai": "ar", "Africa/Cairo": "ar", "Europe/Warsaw": "pl", "Asia/Kathmandu": "ne", "Asia/Colombo": "si" };
+  const have = new Set(LANGS.map(([c]) => c)); const out = [];
+  const add = l => { l = (l || "").toLowerCase().split("-")[0]; if (l === "iw") l = "he"; if (have.has(l) && !out.includes(l)) out.push(l); };
+  (navigator.languages || [navigator.language]).forEach(add);
+  try { add(TZ[Intl.DateTimeFormat().resolvedOptions().timeZone]); } catch {}
+  return out.slice(0, 4);
+}
+
+// ===== הרצאה / כנס מתורגם — מרצה מדבר, כל מאזין מקבל כתוביות בשפה שלו =====
+function leaveLecture() { const L = st.lect; if (!L) return; st.lect = null; try { L.vad?.stop(); } catch {} L.stream?.getTracks().forEach(t => t.stop()); clearInterval(L.hiT); L.ch?.close(); }
+function renderLecture() {
+  if (!st.lect && st.lectJoin) { const code = st.lectJoin; st.lectJoin = null; return joinLecture(code); }
+  const L = st.lect;
+  if (!L) {
+    $("#app").innerHTML = topBar(T("lecture")) + `<div class="scroll" style="padding:12px 14px"><p class="s" style="color:var(--mut)">${esc(T("lectureSub"))}</p>
+      <button class="btn grad" id="lcs">🎤 ${esc(T("lectureStart"))}</button>
+      <h3 style="margin:18px 0 4px">${esc(T("lectureJoin"))}</h3><div style="display:flex;gap:6px"><input class="in" id="lcc" inputmode="numeric" maxlength="6" placeholder="123456"><button class="btn" style="width:auto;margin:0" id="lcj">${esc(T("join"))}</button></div></div>`;
+    bindBack(); $("#lcs").onclick = startLecture; $("#lcj").onclick = () => { const v = $("#lcc").value.trim(); if (v.length >= 4) joinLecture(v); };
+    return;
+  }
+  const link = `${APP_URL}?lecture=${L.code}`; let img = "";
+  if (L.role === "host") { try { const q = qrcode(0, "M"); q.addData(link); q.make(); img = q.createDataURL(6, 6); } catch {} }
+  $("#app").innerHTML = topBar(T("lecture")) + `<div class="lect">
+    ${L.role === "host" ? `<div class="lhost"><img src="${img}" alt="QR"><div class="grow"><div class="s">${esc(T("lectureCode"))}</div><div class="lcode">${L.code}</div>
+      <div class="s">👥 <b id="lcn">${L.listeners?.size || 0}</b> ${esc(T("listeners"))}</div><button class="pill" id="lsh">📤 ${esc(T("invite"))}</button></div></div>`
+    : `<div class="vctl" style="padding:8px 0"><label class="chip"><input type="checkbox" id="ltts" ${L.tts ? "checked" : ""}> 🔊 ${esc(T("callReadTr"))}</label><label class="chip">A <input type="range" id="lsz" min="16" max="44" value="${L.size || 24}"></label></div>`}
+    <div class="lsegs" id="lsegs" style="--fs:${L.size || 24}px"></div>
+    ${L.role === "host" ? `<div class="vctl" style="justify-content:center;padding:10px 0"><button class="cb ${L.paused ? "" : "on"}" id="lmic">${L.paused ? "🎙️" : "⏸️"}</button><button class="cb no" id="lend">■</button></div>` : ""}</div>`;
+  bindBack(); drawLsegs();
+  if (L.role === "host") {
+    $("#lsh").onclick = async () => { const txt = T("lectureInvite", { link, code: L.code }); try { await navigator.share({ text: txt }); } catch { navigator.clipboard?.writeText(txt); toast(T("copied")); } };
+    $("#lmic").onclick = () => { L.paused = !L.paused; L.stream?.getAudioTracks().forEach(t => t.enabled = !L.paused); renderLecture(); };
+    $("#lend").onclick = () => { L.ch?.send({ t: "end" }); leaveLecture(); history.back(); };
+  } else {
+    $("#ltts").onchange = e => { L.tts = e.target.checked; if (!L.tts) speechSynthesis?.cancel?.(); };
+    $("#lsz").oninput = e => { L.size = +e.target.value; $("#lsegs").style.setProperty("--fs", L.size + "px"); };
+  }
+  $("#lsegs").onclick = e => { const b = e.target.closest("[data-say]"); if (b) speak(b.dataset.say, L.role === "host" ? me.lang : me.lang); };
+}
+function drawLsegs() { const L = st.lect, box = $("#lsegs"); if (!L || !box) return;
+  box.innerHTML = L.segs.length ? L.segs.slice(-60).map(x => `<div class="lseg ${x.pending ? "pend" : ""}"><b>${esc(x.tr || x.text)}</b>${x.tr && x.tr !== x.text ? `<i>${esc(x.text)}</i>` : ""}${x.tr || x.text ? `<button class="ib sm" data-say="${esc(x.tr || x.text)}">🔊</button>` : ""}</div>`).join("")
+    : `<p class="s" style="text-align:center;color:var(--mut);margin-top:30px">${esc(L.role === "host" ? T("lectureSpeak") : T("lectureWait"))}</p>`;
+  box.scrollTop = box.scrollHeight; }
+async function startLecture() {
+  let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); } catch { return toast(T("micError")); }
+  const code = String(Math.floor(100000 + Math.random() * 900000));
+  const L = st.lect = { role: "host", code, stream, segs: [], listeners: new Map() };
+  L.ch = B.callCh("lecture-" + code, d => {
+    if (d.t === "hi") { L.listeners.set(d.u, Date.now()); for (const [u, t] of L.listeners) if (Date.now() - t > 45000) L.listeners.delete(u); $("#lcn") && ($("#lcn").textContent = L.listeners.size);
+      if (d.first) L.ch.send({ t: "hist", to: d.u, segs: L.segs.filter(x => !x.pending).slice(-15).map(x => ({ id: x.id, text: x.text, lang: x.lang })) }); } });
+  L.vad = vadSegments(stream, () => L.paused, async blob => {
+    const id = rid(); L.segs.push({ id, text: "…", pending: true }); drawLsegs();
+    try { const r = await B.ai("voice", { ...(await audioForAi(blob)), targets: [], src_hint: me.lang, context: T("lectureCtx") }); const text = (r.transcript || "").trim(); const x = L.segs.find(s => s.id === id);
+      if (!text) { L.segs = L.segs.filter(s => s.id !== id); return drawLsegs(); }
+      Object.assign(x, { text, lang: r.src_lang || me.lang, pending: false }); drawLsegs(); L.ch.send({ t: "seg", id, text, lang: x.lang });
+    } catch (e) { console.error(e); L.segs = L.segs.filter(s => s.id !== id); drawLsegs(); } }, 15000);
+  renderLecture();
+}
+function joinLecture(code) {
+  leaveLecture(); const L = st.lect = { role: "listen", code, segs: [], tts: true, size: 24 }; const u = me.id || rid();
+  const add = async s => { if (L.segs.some(x => x.id === s.id)) return; const x = { ...s, pending: true }; L.segs.push(x); drawLsegs();
+    let tr = s.text; if ((s.lang || "").slice(0, 2) !== me.lang.slice(0, 2)) { try { const r = await B.ai("translate", { text: s.text, src_hint: s.lang, targets: [me.lang], context: T("lectureCtx") }); tr = r.translations?.[me.lang] || s.text; } catch {} }
+    x.tr = tr; x.pending = false; drawLsegs(); if (L.tts && st.lect === L && !s.old) speak(tr, me.lang); };
+  L.ch = B.callCh("lecture-" + code, d => { if (st.lect !== L) return;
+    if (d.t === "seg") add(d); else if (d.t === "hist" && d.to === u && !L.gotHist) { L.gotHist = true; d.segs.forEach(s => add({ ...s, old: true })); }
+    else if (d.t === "end") { toast(T("lectureEnded"), 4000); } });
+  let first = true; const hi = () => { L.ch.send({ t: "hi", u, first }); first = false; }; setTimeout(hi, 800); L.hiT = setInterval(hi, 20000);
+  if (view !== "lecture") nav("lecture"); else renderLecture();
+}
+// זיהוי קטעי דיבור כלליים (להרצאה)
+function vadSegments(stream, isPaused, onBlob, maxMs = 12000) {
+  const ac = new (window.AudioContext || window.webkitAudioContext)(); const an = ac.createAnalyser(); an.fftSize = 1024; ac.createMediaStreamSource(stream).connect(an);
+  const buf = new Float32Array(an.fftSize); let rec = null, chunks = [], t0 = 0, last = 0, voiced = 0, noise = 0.01, done = false;
+  const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find(x => window.MediaRecorder?.isTypeSupported?.(x)) || "";
+  const stopSeg = () => { if (!rec) return; const r = rec, v = voiced; rec = null; r.onstop = () => { const b = new Blob(chunks, { type: r.mimeType || "audio/webm" }); chunks = []; if (v >= 5) onBlob(b); }; r.stop(); };
+  const iv = setInterval(() => { if (isPaused()) return stopSeg();
+    an.getFloatTimeDomainData(buf); let s = 0; for (const x of buf) s += x * x; const rms = Math.sqrt(s / buf.length);
+    const loud = rms > Math.max(0.02, noise * 3); if (!loud) noise = noise * 0.98 + rms * 0.02; const now = Date.now();
+    if (loud) { last = now; if (!rec) { chunks = []; voiced = 0; t0 = now; rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined); rec.ondataavailable = e => e.data.size && chunks.push(e.data); rec.start(); } voiced++; }
+    if (rec && (now - last > 1100 || now - t0 > maxMs)) stopSeg(); }, 100);
+  return { stop() { if (done) return; done = true; clearInterval(iv); stopSeg(); ac.close?.().catch?.(() => {}); } };
+}
+
 (async function boot() {
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
   navigator.serviceWorker?.addEventListener("message", e => { if (e.data?.chat && me) openChat(e.data.chat); });
   speechSynthesis?.getVoices?.();
-  const q = new URLSearchParams(location.search); if (q.get("add")) ls.set("pending_add", q.get("add"));
+  const q = new URLSearchParams(location.search); if (q.get("add")) ls.set("pending_add", q.get("add")); if (q.get("lecture")) ls.set("pending_lecture", q.get("lecture"));
   if (/type=recovery/.test(location.hash)) ls.set("pw_recovery", true);
   await setUiLang(ls.get("ui_pick", null) || deviceLang());
   applyTheme(); applyLogo(); B.getSettings().then(st0 => { if ((st0.logo || null) !== APP_LOGO) { APP_LOGO = st0.logo || null; ls.set("app_logo", APP_LOGO); applyLogo();

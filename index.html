@@ -297,6 +297,15 @@ html.dark #app{filter:invert(.92) hue-rotate(180deg)}html.dark #app img,html.dar
 .vrow small{color:var(--mut);min-width:38px;padding-top:2px}.vrow i{display:block;color:var(--mut);font-size:13px}
 video::cue{background:rgba(0,0,0,.72);color:#fff;font-size:22px}
 .mvid{width:100%;max-width:300px;border-radius:12px;display:block;margin-bottom:4px;background:#000}
+.mm{padding:6px 0}.mmc{background:var(--grad);color:#fff;font-weight:800;font-size:19px;text-align:center;border-radius:22px;padding:14px;margin:0 auto 14px;max-width:85%;box-shadow:0 8px 20px rgba(124,58,237,.3)}
+.mmb{display:grid;grid-template-columns:1fr 1fr;gap:10px;position:relative}.mmn{border:2px solid var(--c);border-radius:16px;padding:9px 10px;background:color-mix(in srgb,var(--c) 7%,#fff);position:relative}
+.mmn::before{content:"";position:absolute;top:-12px;inset-inline-start:50%;width:2px;height:12px;background:var(--c)}
+.mmn b{display:block;color:var(--c);margin-bottom:4px}.mmn span{display:block;font-size:13px;line-height:1.35;padding:2px 0;border-top:1px dashed color-mix(in srgb,var(--c) 30%,transparent)}
+.lect{flex:1;display:flex;flex-direction:column;padding:10px 14px;min-height:0}.lhost{display:flex;gap:12px;align-items:center;background:#fff;border-radius:18px;padding:10px;box-shadow:0 4px 14px rgba(0,0,0,.06)}
+.lhost img{width:120px;height:120px;border-radius:10px}.lcode{font-size:30px;font-weight:800;letter-spacing:3px;color:var(--brand)}
+.lsegs{flex:1;overflow:auto;margin-top:10px;display:flex;flex-direction:column;gap:8px}.lseg{background:#fff;border-radius:16px;padding:10px 12px;padding-inline-end:40px;position:relative;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.lseg b{display:block;font-size:var(--fs,24px);line-height:1.35}.lseg i{display:block;color:var(--mut);font-size:13px;margin-top:3px}.lseg.pend{opacity:.55}
+.lseg .ib.sm{position:absolute;inset-inline-end:4px;top:6px;width:32px;height:32px;font-size:15px}.lect .cb{background:var(--brand);color:#fff}.lect .cb.on{background:#16a34a}.lect .cb.no{transform:none}
 </style>
 </head>
 <body>

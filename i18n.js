@@ -36,6 +36,11 @@ S.en = {
   vsub:"Video with subtitles", vsubSub2:"Your language subtitles for any video", vsubSub:"Pick a video from your phone (or open one sent in a chat). The app listens to the speech and writes subtitles in the language you choose. Tap a line to jump to it.",
   vsubPick:"Choose video", vsubMake:"Create subtitles", vsubOrig:"Show original too", vsubSrt:"Download subtitles (SRT)", vsubBig:"The video is too large (max 400MB)",
   vsubAudio:"Extracting the audio…", vsubWork:"Writing subtitles", vsubDone:"Subtitles ready", vsubErr:"Couldn't read this video. Try MP4.", vsubBtn:"Subtitles in my language",
+  schedule:"Scheduled message", scheduleSub:"Write now — it will be translated and sent automatically at the time you choose, even if your phone is off.", sendAt:"Send at", scheduleBtn:"Schedule", scheduled:"Waiting to be sent", noScheduled:"Nothing scheduled", schedPast:"Choose a future time", schedOk:"Will be sent on",
+  mindmap:"Mind map of the chat", mindmapWait:"Building the map…", autoDetect:"Auto-detect speaker", autoDetectSub:"Press any 🎤 — the app recognises which language was spoken and translates to the other side.", suggested:"Suggested",
+  lecture:"Translated lecture", lectureSub2:"Speak to a crowd — each hears his language", lectureSub:"You speak, and everyone who scans your code sees live subtitles in his own language (and can hear them read aloud). Good for a lesson, a tour, a meeting or an event.",
+  lectureStart:"I'm the speaker — start", lectureJoin:"Join a lecture", join:"Join", lectureCode:"Room code", listeners:"listening", lectureSpeak:"Start speaking — your sentences will appear here and be sent to the listeners.", lectureWait:"Waiting for the speaker…",
+  lectureEnded:"The speaker ended the lecture", lectureCtx:"Live lecture / talk to an audience", lectureInvite:"Join my translated lecture on ChatTranslate (code {code}): {link}",
   appLogo:"App picture", appLogoSub:"Shown on the login screen and at the top of the app, for everyone", resetLogo:"Back to default",
   signIn:"Log in", signUp:"Sign up", createAccount:"Create account", password:"Password", password2:"Repeat password", pwMin:"At least 6 characters",
   pwMismatch:"The passwords don't match", forgotPw:"Forgot password?", sendReset:"Send me a reset link", resetSent:"We sent you an email with a link to set a new password. Check spam too.",
@@ -96,6 +101,12 @@ S.en = {
   addContact:"Add contact", invite:"Invite", contacts:"Contacts", install:"Install the app",
   installSub:"Add to home screen for an icon like a regular app", loading:"Loading…",
   helpHtml:`<h3>New in update 10</h3><ul>
+<li><b>🎓 Translated lecture</b> — Tools → "Translated lecture" → "I'm the speaker". A QR and a code appear; listeners scan it (or type the code) and see your words live in their own language, with optional read-aloud. ⏸️ pauses, ■ ends.</li>
+<li><b>⏰ Scheduled message</b> — 📎 → "Scheduled message": write, pick a time, and it is translated and sent automatically (even if your phone is off). The list in the same window lets you cancel.</li>
+<li><b>🧠 Mind map</b> — ⋮ in a chat → "Mind map of the chat": the main topics and what was said in each, as a map.</li>
+<li><b>Several reactions</b> — you can now put a few different emojis on the same message.</li>
+<li><b>🤖 Auto-detect speaker</b> in face-to-face mode — tick it and press any 🎤; the app recognises the language and translates to the other side.</li>
+<li><b>Suggested languages</b> — the language window offers ⭐ languages based on your phone and region.</li>
 <li><b>📞 Translated voice calls</b> — in a private chat tap 📞 at the top. You talk in your language, the other side hears you, and also sees (and can hear read aloud) the translation in his language. You see what he said translated into yours. 🎙️ mutes the mic, the red button hangs up. Works best on Wi‑Fi; some mobile networks block direct calls.</li>
 <li><b>🎬 Video with subtitles</b> — Tools → "Video with subtitles": pick a video, choose a language and tap "Create subtitles". Subtitles appear on the video (also in full screen), you can show the original too, change the size, jump to any line and download an SRT file. A video sent in a chat has a "Subtitles in my language" button under it.</li></ul>
 <h3>New in update 9</h3><ul>
@@ -150,6 +161,11 @@ S.he = {
   vsub:"סרטון עם כתוביות", vsubSub2:"כתוביות בשפה שלך לכל סרטון", vsubSub:"בחר סרטון מהטלפון (או פתח סרטון שנשלח בשיחה). האפליקציה מקשיבה לדיבור וכותבת כתוביות בשפה שתבחר. לחיצה על שורה קופצת אליה בסרטון.",
   vsubPick:"בחר סרטון", vsubMake:"צור כתוביות", vsubOrig:"הצג גם את המקור", vsubSrt:"הורד כתוביות (SRT)", vsubBig:"הסרטון גדול מדי (עד 400MB)",
   vsubAudio:"מחלץ את הקול מהסרטון…", vsubWork:"כותב כתוביות", vsubDone:"הכתוביות מוכנות", vsubErr:"לא הצלחתי לקרוא את הסרטון. נסה קובץ MP4.", vsubBtn:"כתוביות בשפה שלי",
+  schedule:"הודעה מתוזמנת", scheduleSub:"כותבים עכשיו — ההודעה תתורגם ותישלח לבד בזמן שתבחר, גם אם הטלפון כבוי.", sendAt:"מתי לשלוח", scheduleBtn:"תזמן", scheduled:"ממתינות לשליחה", noScheduled:"אין הודעות מתוזמנות", schedPast:"בחר זמן עתידי", schedOk:"תישלח ב-",
+  mindmap:"מפת חשיבה של השיחה", mindmapWait:"בונה את המפה…", autoDetect:"זיהוי דובר אוטומטי", autoDetectSub:"לוחצים על איזה 🎤 שרוצים — האפליקציה מזהה באיזו שפה דיברו ומתרגמת לצד השני.", suggested:"מומלץ",
+  lecture:"הרצאה מתורגמת", lectureSub2:"מדברים לקהל — כל אחד שומע בשפה שלו", lectureSub:"אתה מדבר, וכל מי שסורק את הקוד שלך רואה כתוביות חיות בשפה שלו (ויכול לשמוע אותן בהקראה). מתאים לשיעור, סיור, אסיפה או אירוע.",
+  lectureStart:"אני המרצה — התחל", lectureJoin:"הצטרפות להרצאה", join:"הצטרף", lectureCode:"קוד החדר", listeners:"מאזינים", lectureSpeak:"התחל לדבר — המשפטים שלך יופיעו כאן ויישלחו למאזינים.", lectureWait:"ממתין למרצה…",
+  lectureEnded:"המרצה סיים את ההרצאה", lectureCtx:"Live lecture / talk to an audience", lectureInvite:"הצטרף להרצאה המתורגמת שלי ב-ChatTranslate (קוד {code}): {link}",
   appLogo:"תמונת האפליקציה", appLogoSub:"מופיעה במסך הכניסה ולמעלה באפליקציה — אצל כולם", resetLogo:"חזרה לברירת מחדל",
   signIn:"כניסה", signUp:"הרשמה", createAccount:"יצירת חשבון", password:"סיסמה", password2:"הסיסמה שוב", pwMin:"לפחות 6 תווים",
   pwMismatch:"הסיסמאות לא זהות", forgotPw:"שכחתי סיסמה", sendReset:"שלחו לי קישור לאיפוס", resetSent:"שלחנו לך מייל עם קישור לבחירת סיסמה חדשה. כדאי לבדוק גם בספאם.",
@@ -210,6 +226,12 @@ S.he = {
   addContact:"הוספת איש קשר", invite:"הזמנה", contacts:"אנשי קשר", install:"התקנת האפליקציה",
   installSub:"הוספה למסך הבית — אייקון כמו אפליקציה רגילה", loading:"טוען…",
   helpHtml:`<h3>חדש בעדכון 10</h3><ul>
+<li><b>🎓 הרצאה מתורגמת</b> — כלים ← "הרצאה מתורגמת" ← "אני המרצה". מופיעים QR וקוד; המאזינים סורקים (או מקלידים את הקוד) ורואים את הדברים שלך בזמן אמת בשפה שלהם, עם אפשרות הקראה. ⏸️ עוצר, ■ מסיים.</li>
+<li><b>⏰ הודעה מתוזמנת</b> — 📎 ← "הודעה מתוזמנת": כותבים, בוחרים שעה, וההודעה מתורגמת ונשלחת לבד (גם אם הטלפון כבוי). באותו חלון יש רשימה עם אפשרות ביטול.</li>
+<li><b>🧠 מפת חשיבה</b> — ⋮ בשיחה ← "מפת חשיבה של השיחה": הנושאים העיקריים ומה נאמר בכל אחד, בצורת מפה.</li>
+<li><b>כמה תגובות</b> — אפשר עכשיו לשים כמה סמלים שונים על אותה הודעה.</li>
+<li><b>🤖 זיהוי דובר אוטומטי</b> במצב פנים מול פנים — מסמנים ולוחצים על איזה 🎤 שרוצים; האפליקציה מזהה את השפה ומתרגמת לצד השני.</li>
+<li><b>שפות מומלצות</b> — בחלון בחירת השפה מוצעות ⭐ שפות לפי הטלפון והאזור שלך.</li>
 <li><b>📞 שיחות קול מתורגמות</b> — בשיחה פרטית לוחצים על 📞 למעלה. אתה מדבר בשפה שלך, הצד השני שומע אותך, ובנוסף רואה (ויכול לשמוע בהקראה) את התרגום בשפה שלו. אתה רואה את מה שהוא אמר מתורגם לשפה שלך. 🎙️ משתיק את המיקרופון, הכפתור האדום מנתק. עובד הכי טוב ב‑Wi‑Fi; יש רשתות סלולריות שחוסמות שיחה ישירה.</li>
 <li><b>🎬 סרטון עם כתוביות</b> — כלים ← "סרטון עם כתוביות": בוחרים סרטון, בוחרים שפה ולוחצים "צור כתוביות". הכתוביות מופיעות על הסרטון (גם במסך מלא), אפשר להציג גם את המקור, לשנות גודל, לקפוץ לכל שורה ולהוריד קובץ SRT. מתחת לסרטון שנשלח בשיחה יש כפתור "כתוביות בשפה שלי".</li></ul>
 <h3>חדש בעדכון 9</h3><ul>
