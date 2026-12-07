@@ -88,6 +88,9 @@ function RealBackend() {
       typingCh = sb.channel("typing-" + chatId).on("broadcast", { event: "t" }, p => { if (p.payload.u !== uid) cb(p.payload.u); }).subscribe();
     },
     leaveTyping() { if (typingCh) sb.removeChannel(typingCh); typingCh = null; },
+    callCh(name, cb) { let ready = false; const q = []; const ch = sb.channel(name, { config: { broadcast: { self: false } } });
+      ch.on("broadcast", { event: "m" }, p => cb(p.payload)).subscribe(s => { if (s === "SUBSCRIBED") { ready = true; q.splice(0).forEach(d => ch.send({ type: "broadcast", event: "m", payload: d })); } });
+      return { send: d => ready ? ch.send({ type: "broadcast", event: "m", payload: d }) : q.push(d), close: () => sb.removeChannel(ch) }; },
     sendTyping() { typingCh?.send({ type: "broadcast", event: "t", payload: { u: uid } }); },
     async ai(action, body) {
       const call = sb.functions.invoke("ai", { body: { action, ...body } });
@@ -183,7 +186,7 @@ function DemoBackend() {
     async markRead(chatId) { const m = db.members.find(x => x.chat_id === chatId && x.user_id === myId); if (m) { m.last_read_at = now(); save(); } },
     async upload(blob) { return new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); }); },
     subscribe(h) { H = h; },
-    joinTyping(_, cb) { typingCb = cb; }, leaveTyping() { typingCb = null; }, sendTyping() {},
+    joinTyping(_, cb) { typingCb = cb; }, leaveTyping() { typingCb = null; }, sendTyping() {}, callCh() { return { send() {}, close() {} }; },
     async ai(action, b) {
       await sleep(450);
       if (action === "translate") { const tr = {}; (b.targets || []).forEach(l => tr[l] = l === b.src_hint ? b.text : fake(b.text, l));
@@ -197,6 +200,7 @@ function DemoBackend() {
       if (action === "translit") return { text: "(הדגמה) סוואדי קראפ" };
       if (action === "object") return { items: [{ name: "כוס", translation: "cup", translit: "קאפ" }] };
       if (action === "link") return { title: "Demo page", summary: "(הדגמה) סיכום הדף" };
+      if (action === "subs") return { lines: [{ s: 0.5, e: 3, o: "Hello and welcome", t: "(הדגמה) שלום וברוכים הבאים" }, { s: 4, e: 7.5, o: "Today we will learn", t: "(הדגמה) היום נלמד" }] };
       if (action === "doc") return { title: "Demo", html: "<h2>(הדגמה)</h2><p>כאן יופיע המסמך המתורגם, עם כותרות, פסקאות וטבלאות.</p>" };
       return {};
     },
@@ -288,6 +292,7 @@ function avHtml(c, cls = "av", extra = "") { const t = chatTitle(c), src = avata
 const avStyle = n => { let h = 0; for (const ch of String(n || "")) h = (h * 31 + ch.charCodeAt(0)) >>> 0; const [a, b] = AVC[h % AVC.length]; return `background:linear-gradient(135deg,${a},${b})`; };
 const targetLangs = c => c.kind === "self" ? [c.self_target_lang || "en"] : [...new Set(others(c).map(m => m.lang).filter(Boolean))];
 function msgText(m, c, lang = me.lang) {
+  if (m.meta?.call) return callLabel(m);
   const others0 = m.sender_id !== me.id && c.kind !== "self";
   if (others0 && m.meta?.fix?.[lang]) return m.meta.fix[lang];
   if (others0 && m.text && (!chatPref(c.id).auto || (prefs.never || []).includes(m.src_lang))) return m.text;
@@ -296,7 +301,7 @@ function msgText(m, c, lang = me.lang) {
   if (m.src_lang === lang) return m.text;
   return m.translations?.[lang] ?? null;
 }
-const previewText = (m, c) => { if (!m) return ""; const ic = { voice: "🎤 ", image: "📷 ", location: "📍 ", task: "✅ " }[m.kind] || "";
+const previewText = (m, c) => { if (!m) return ""; if (m.meta?.call) return callLabel(m); const ic = { voice: "🎤 ", image: "📷 ", location: "📍 ", task: "✅ " }[m.kind] || "";
   return ic + (m.sender_id === me.id ? m.text : (msgText(m, c) ?? m.text)); };
 async function loadChats() { try { [chats, contacts] = await Promise.all([B.listChats(), B.listContacts().catch(() => contacts)]); } catch (e) { console.error(e); } }
 async function openChat(id, highlight) {
@@ -393,7 +398,7 @@ function deviceInfo() {
   return { timezone: tz, country: (TZ[tz] || reg || "").toUpperCase() || null, device: dev };
 }
 async function startApp() {
-  B.subscribe({ msg: onMsg, member: onMember, chat: onChat });
+  B.subscribe({ msg: onMsg, member: onMember, chat: onChat }); listenRings();
   B.touch(deviceInfo()).catch(() => {});
   B.presence(set => { st.online = set; if (view === "chat") renderHeaderSub(); if (view === "home") document.querySelectorAll("[data-c]").forEach(r => { const c = chats.find(x => x.id === r.dataset.c);
     r.querySelector(".av")?.classList.toggle("on", !!(c && c.kind === "direct" && set.has(others(c)[0]?.user_id))); }); });
@@ -481,7 +486,7 @@ function rowMenu(id) {
 }
 function renderTools() {
   const tools = [["cam", "📷", T("liveCam"), T("liveCamSub"), "#7c3aed,#db2777"], ["docs", "📄", T("docs"), T("docsSub"), "#2563eb,#06b6d4"],
-    ["broadcast", "📣", T("broadcast"), T("broadcastSub"), "#ea580c,#facc15"], ["phrases", "⭐", T("phrases"), T("phrasesSub"), "#059669,#84cc16"], ["words", "📚", T("myWords"), T("myWordsSub"), "#db2777,#f97316"],
+    ["broadcast", "📣", T("broadcast"), T("broadcastSub"), "#ea580c,#facc15"], ["phrases", "⭐", T("phrases"), T("phrasesSub"), "#059669,#84cc16"], ["vsub", "🎬", T("vsub"), T("vsubSub2"), "#dc2626,#7c3aed"], ["words", "📚", T("myWords"), T("myWordsSub"), "#db2777,#f97316"],
     ["qr", "🔳", T("myQr"), T("myQrSub"), "#0891b2,#6366f1"], ["help", "❓", T("help"), T("helpSub"), "#64748b,#94a3b8"]];
   if (me.isAdmin) tools.push(["admin", "🛡️", T("admin"), T("adminSub"), "#111827,#4f46e5"]);
   $("#app").innerHTML = `${demoBar()}<header class="hero2 small"><div class="hrow"><div class="grow"><div class="brand">${esc(T("tabTools"))}</div><div class="hi">${esc(T("toolsSub"))}</div></div>
@@ -503,6 +508,7 @@ function homeMenu() {
     <button data-v="broadcast"><span class="e">📣</span>${esc(T("broadcast"))}</button>
     <button data-v="docs"><span class="e">📄</span>${esc(T("docs"))}</button>
     <button data-v="cam"><span class="e">📷</span>${esc(T("liveCam"))}</button>
+    <button data-v="vsub"><span class="e">🎬</span>${esc(T("vsub"))}</button>
     <button data-v="phrases"><span class="e">⭐</span>${esc(T("phrases"))}</button>
     <button data-v="settings"><span class="e">⚙️</span>${esc(T("settings"))}</button>
     <button data-v="help"><span class="e">❓</span>${esc(T("help"))}</button>
@@ -600,7 +606,7 @@ function renderChat() {
     <button class="ib" id="cb">${ICON.back}</button>
     <div class="hdr" id="hdr">${avHtml(c, "av", "width:40px;height:40px;font-size:16px;border-radius:14px")}
     <div class="grow"><h1 style="font-size:17px">${esc(chatTitle(c))}</h1><div class="sub" id="csub"></div></div></div>
-    <button class="ib" id="cm">${ICON.menu}</button></div>
+    ${c.kind === "direct" ? `<button class="ib" id="ccall" title="${esc(T("voiceCall"))}">📞</button>` : ""}<button class="ib" id="cm">${ICON.menu}</button></div>
     ${st.searchOpen ? `<div class="searchbar"><input class="in" id="cq" placeholder="${esc(T("searchIn"))}" value="${esc(st.search)}"><button class="ib" id="cqx" style="color:var(--mut)">✕</button></div>` : ""}
     <div id="pin"></div><div id="sban"></div><div class="msgs" id="ms"></div>
     <div id="rbar"></div><div class="comp"><button class="ib" id="att">${ICON.clip}</button>
@@ -612,7 +618,7 @@ function renderChat() {
   bindSwipe($("#ms")); renderReplyBar();
   renderHeaderSub(); renderPin(); renderMsgs(true);
   $("#cb").onclick = () => history.back();
-  $("#cm").onclick = chatMenu;
+  $("#cm").onclick = chatMenu; $("#ccall") && ($("#ccall").onclick = startCall);
   const tx = $("#tx"), sd = $("#sd");
   tx.oninput = () => { tx.style.height = "auto"; tx.style.height = Math.min(tx.scrollHeight, 120) + "px";
     sd.innerHTML = tx.value.trim() ? ICON.send : ICON.mic;
@@ -666,6 +672,7 @@ function bubble(m) {
   if (m.reply_to) { const q = msgs.find(x => x.id === m.reply_to);
     body += `<div class="quote" data-goto="${m.reply_to}"><b>${esc(q ? (q.sender_id === me.id ? T("you") : nameOf(c.members.find(x => x.user_id === q.sender_id))) : "")}</b><div>${esc(q ? quoteText(q) : T("msgGone"))}</div></div>`; }
   if (m.kind === "file") { const f = m.meta || {};
+    if (/\.(mp4|webm|mov|m4v|mkv|ogv)$/i.test(f.name || "")) body += `<video class="mvid" controls preload="metadata" playsinline src="${esc(m.media_url)}"></video><button class="retry" data-vsub="${esc(m.media_url)}" data-vname="${esc(f.name || "")}">🎬 ${esc(T("vsubBtn"))}</button>`;
     body += `<a class="filecard" href="${esc(m.media_url)}" target="_blank" rel="noopener" download="${esc(f.name || "file")}"><span class="fi">${fileIcon(f.name)}</span><span class="grow"><b>${esc(f.name || T("file"))}</b><small>${fmtSize(f.size)}</small></span><span>⬇</span></a>`; }
   if (m.kind === "image") body += `<img src="${esc(m.media_url)}" loading="lazy" alt="" data-view="${esc(m.media_url)}">`;
   if (m.kind === "voice") { body += `<audio controls preload="metadata" src="${esc(m.media_url)}"></audio>`;
@@ -1492,8 +1499,235 @@ function rerender() {
   if (!me) return;
   if (view !== "chat" && view !== "f2f") B.leaveTyping();
   ({ home: renderHome, chat: () => cur ? renderChat() : renderHome(), settings: renderSettings, help: renderHelp, phrases: renderPhrases,
-     broadcast: renderBroadcast, docs: renderDocs, cam: renderCam, scan: renderScan, f2f: renderF2F, admin: renderAdmin, info: renderInfo, words: renderWords }[view] || renderHome)();
+     broadcast: renderBroadcast, docs: renderDocs, cam: renderCam, scan: renderScan, f2f: renderF2F, admin: renderAdmin, info: renderInfo, words: renderWords, vsub: renderVsub }[view] || renderHome)();
 }
+
+// ===== שיחות קול מתורגמות (WebRTC + כתוביות מתורגמות) =====
+const CALL_ICE = [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }, { urls: "stun:stun.cloudflare.com:3478" }];
+let call = null;
+const fmtDur = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+function callLabel(m) { const k = m.meta?.call || {}, out = m.sender_id === me.id;
+  if (k.st === "done") return `📞 ${T(out ? "callOut" : "callIn")} · ${fmtDur(k.dur || 0)}`;
+  if (k.st === "declined") return `📞 ${T("callDeclined")}`;
+  if (k.st === "missed" || k.st === "ring") return `📞 ${T(out ? "callNoAnswer" : "callMissed")}`;
+  return "📞 " + T("voiceCall"); }
+function listenRings() { if (DEMO || !me?.id || st.ringCh) return; st.ringCh = B.callCh("ring-" + me.id, onRing); }
+function onRing(d) {
+  if (d.t !== "ring") return;
+  if (call) { if (call.id !== d.callId) { const ch = B.callCh("call-" + d.callId, () => {}); setTimeout(() => { ch.send({ t: "busy" }); setTimeout(() => ch.close(), 1500); }, 800); } return; }
+  call = { id: d.callId, incoming: true, peer: { id: d.from, name: d.name, lang: d.lang }, chatId: d.chatId, caps: [], state: "ringing", tts: true };
+  call.ch = B.callCh("call-" + d.callId, onSig); ringTone(true); vibrate([400, 200, 400, 200, 400]); renderCall();
+  call.noAns = setTimeout(() => { if (call?.state === "ringing" && call.incoming) endCall(false, true); }, 40000);
+}
+async function startCall() {
+  const c = cur; if (!c || c.kind !== "direct") return; if (call) return toast(T("callBusy"));
+  const o = others(c)[0]; if (!o) return;
+  call = { id: rid(), incoming: false, peer: { id: o.user_id, name: chatTitle(c), lang: o.lang || "en" }, chatId: c.id, caps: [], state: "calling", tts: true };
+  renderCall();
+  try { call.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+  catch (e) { console.error(e); toast(T("micError")); return endCall(false); }
+  if (DEMO) return demoCall();
+  call.ch = B.callCh("call-" + call.id, onSig);
+  try { const m = await sendMsg({ chat_id: c.id, kind: "text", text: "📞", src_lang: me.lang, translations: {}, meta: { call: { id: call.id, st: "ring" } } }); call.msg = m; addMsg?.(m); } catch (e) { console.error(e); }
+  const ring = B.callCh("ring-" + o.user_id, () => {}); call.ringOut = ring;
+  const send = () => ring.send({ t: "ring", callId: call?.id, from: me.id, name: me.name, lang: me.lang, chatId: c.id });
+  setTimeout(send, 700); call.ringT = setInterval(() => { if (call?.state === "calling") send(); }, 2500);
+  ringTone(true, true);
+  call.noAns = setTimeout(() => { if (call?.state === "calling") { toast(T("callNoAnswer")); endCall(true, false, "missed"); } }, 40000);
+}
+function newPc() {
+  const pc = new RTCPeerConnection({ iceServers: CALL_ICE }); call.pc = pc; call.iceQ = [];
+  call.stream.getTracks().forEach(t => pc.addTrack(t, call.stream));
+  pc.onicecandidate = e => { if (e.candidate) call?.ch.send({ t: "ice", c: e.candidate.toJSON() }); };
+  pc.ontrack = e => { const a = $("#callau"); if (a) { a.srcObject = e.streams[0]; a.play().catch(() => {}); } call.remote = e.streams[0]; };
+  pc.onconnectionstatechange = () => { if (!call) return;
+    if (pc.connectionState === "connected") { callConnected(); }
+    if (pc.connectionState === "failed") { toast(T("callFailed"), 4000); endCall(true); } };
+  return pc;
+}
+async function onSig(d) {
+  if (!call) return;
+  try {
+    if (d.t === "accept" && !call.incoming) { clearInterval(call.ringT); clearTimeout(call.noAns); ringTone(false); call.peer.lang = d.lang || call.peer.lang; call.state = "connecting"; renderCall();
+      const pc = newPc(); await pc.setLocalDescription(await pc.createOffer()); call.ch.send({ t: "offer", sdp: pc.localDescription.toJSON() }); }
+    else if (d.t === "offer" && call.incoming) { const pc = call.pc || newPc(); await pc.setRemoteDescription(d.sdp);
+      for (const c of call.iceQ.splice(0)) await pc.addIceCandidate(c).catch(() => {});
+      await pc.setLocalDescription(await pc.createAnswer()); call.ch.send({ t: "answer", sdp: pc.localDescription.toJSON() }); }
+    else if (d.t === "answer" && call.pc) { await call.pc.setRemoteDescription(d.sdp); for (const c of call.iceQ.splice(0)) await call.pc.addIceCandidate(c).catch(() => {}); }
+    else if (d.t === "ice") { if (call.pc?.remoteDescription) await call.pc.addIceCandidate(d.c).catch(() => {}); else (call.iceQ ||= []).push(d.c); }
+    else if (d.t === "decline") { toast(T("callDeclined")); endCall(false, false, "declined"); }
+    else if (d.t === "busy") { toast(T("callPeerBusy")); endCall(false, false, "missed"); }
+    else if (d.t === "bye") { endCall(false); }
+    else if (d.t === "cap") { addCap({ who: "them", o: d.o, tr: d.tr }); if (call.tts && d.tr) speak(d.tr, me.lang); }
+  } catch (e) { console.error(e); }
+}
+async function acceptCall() {
+  if (!call) return; ringTone(false); vibrate(0); clearTimeout(call.noAns); call.state = "connecting"; renderCall();
+  try { call.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+  catch (e) { toast(T("micError")); return endCall(true); }
+  newPc(); call.ch.send({ t: "accept", lang: me.lang });
+}
+function declineCall() { if (!call) return; call.ch?.send({ t: "decline" }); endCall(false); }
+function callConnected() {
+  if (call.t0) return; call.t0 = Date.now(); call.state = "live"; ringTone(false); renderCall();
+  call.tick = setInterval(() => { const el = $("#calltm"); if (el && call?.t0) el.textContent = fmtDur((Date.now() - call.t0) / 1000); }, 500);
+  startVad();
+}
+function endCall(notify, silent, stOverride) {
+  const k = call; if (!k) return; call = null;
+  if (notify) k.ch?.send({ t: "bye" });
+  clearInterval(k.ringT); clearInterval(k.tick); clearTimeout(k.noAns); ringTone(false); vibrate(0);
+  try { k.vad?.stop(); } catch {}
+  try { k.pc?.close(); } catch {}
+  k.stream?.getTracks().forEach(t => t.stop());
+  setTimeout(() => { k.ch?.close(); k.ringOut?.close(); }, 1500);
+  if (k.msg) { const dur = k.t0 ? Math.round((Date.now() - k.t0) / 1000) : 0;
+    const meta = { ...(k.msg.meta || {}), call: { id: k.id, st: stOverride || (k.t0 ? "done" : "missed"), dur } };
+    k.msg.meta = meta; B.updateMessage(k.msg.id, { meta }).catch(() => {}); if (view === "chat") renderMsgs(); }
+  if (k.caps.length && k.chatId) ls.set("calllog_" + k.chatId, k.caps.slice(-200));
+  speechSynthesis?.cancel?.(); $("#callov")?.remove(); if (!silent && k.t0) toast("📞 " + fmtDur((Date.now() - k.t0) / 1000));
+}
+// זיהוי דיבור בצד שלי → הקלטת קטע → תמלול ותרגום → שליחה לצד השני ככתובית
+function startVad() {
+  const ac = new (window.AudioContext || window.webkitAudioContext)(); const src = ac.createMediaStreamSource(call.stream);
+  const an = ac.createAnalyser(); an.fftSize = 1024; src.connect(an); const buf = new Float32Array(an.fftSize);
+  let rec = null, chunks = [], t0 = 0, last = 0, voiced = 0, noise = 0.01; const k = call;
+  const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find(x => window.MediaRecorder?.isTypeSupported?.(x)) || "";
+  const stopSeg = () => { if (!rec) return; const r = rec, v = voiced; rec = null; r.onstop = () => { const b = new Blob(chunks, { type: r.mimeType || "audio/webm" }); chunks = []; if (v >= 5) sendSeg(b, k); }; r.stop(); };
+  const iv = setInterval(() => {
+    if (call !== k) return; if (k.muted) { stopSeg(); return; }
+    an.getFloatTimeDomainData(buf); let s = 0; for (const x of buf) s += x * x; const rms = Math.sqrt(s / buf.length);
+    const loud = rms > Math.max(0.02, noise * 3); if (!loud) noise = noise * 0.98 + rms * 0.02;
+    const now = Date.now(); $("#callme")?.classList.toggle("talk", loud);
+    if (loud) { last = now; if (!rec) { chunks = []; voiced = 0; t0 = now; rec = new MediaRecorder(k.stream, mime ? { mimeType: mime } : undefined); rec.ondataavailable = e => e.data.size && chunks.push(e.data); rec.start(); } voiced++; }
+    if (rec && (now - last > 900 || now - t0 > 12000)) stopSeg();
+  }, 100);
+  let done = false; k.vad = { stop() { if (done) return; done = true; clearInterval(iv); stopSeg(); ac.close?.().catch?.(() => {}); } };
+}
+async function sendSeg(blob, k) {
+  if (call !== k) return; const id = rid(); addCap({ id, who: "me", o: "…" });
+  try { const r = await B.ai("voice", { ...(await audioForAi(blob)), targets: [k.peer.lang], src_hint: me.lang, context: T("callCtx") });
+    const o = (r.transcript || "").trim(); if (!o) return dropCap(id);
+    const tr = k.peer.lang === (r.src_lang || me.lang) ? o : (r.translations?.[k.peer.lang] || o);
+    updCap(id, { o, tr }); if (call === k) k.ch?.send({ t: "cap", o, tr });
+  } catch (e) { console.error(e); updCap(id, { o: "⚠️ " + T("txFailed") }); }
+}
+function addCap(c) { if (!call) return; call.caps.push({ t: Date.now(), ...c }); drawCaps(); }
+function updCap(id, p) { const c = call?.caps.find(x => x.id === id); if (c) { Object.assign(c, p); drawCaps(); } }
+function dropCap(id) { if (!call) return; call.caps = call.caps.filter(x => x.id !== id); drawCaps(); }
+function drawCaps() { const box = $("#callcaps"); if (!box || !call) return;
+  box.innerHTML = call.caps.slice(-30).map(c => c.who === "me"
+    ? `<div class="cap me"><small>${esc(T("youSaid"))}</small>${esc(c.o || "")}${c.tr && c.tr !== c.o ? `<i>→ ${esc(c.tr)}</i>` : ""}</div>`
+    : `<div class="cap them"><b>${esc(c.tr || c.o || "")}</b>${c.o && c.tr !== c.o ? `<i>${esc(c.o)}</i>` : ""}<button class="ib sm" data-say="${esc(c.tr || c.o || "")}">🔊</button></div>`).join("");
+  box.scrollTop = box.scrollHeight; }
+function renderCall() {
+  if (!call) return; let o = $("#callov"); if (!o) { o = document.createElement("div"); o.id = "callov"; o.className = "callov"; document.body.appendChild(o); }
+  const k = call, ring = k.incoming && k.state === "ringing";
+  const stx = { ringing: T("incomingCall"), calling: T("calling"), connecting: T("connecting"), live: "" }[k.state] || "";
+  o.innerHTML = `<audio id="callau" autoplay playsinline></audio>
+    <div class="callhd"><div class="av big">${esc((k.peer.name || "?").trim()[0] || "?")}</div><h2>${esc(k.peer.name || "")}</h2>
+      <div class="callst">${k.state === "live" ? `<b id="calltm">0:00</b> · ` : ""}${esc(stx)} 🌐 ${esc(langName(k.peer.lang))}</div></div>
+    ${k.state === "live" || k.state === "connecting" ? `<div class="callcaps" id="callcaps"></div>
+      <div class="callopt"><label><input type="checkbox" id="calltts" ${k.tts ? "checked" : ""}> 🔊 ${esc(T("callReadTr"))}</label><span id="callme" class="callme">🎙️</span></div>` : `<div class="grow"></div>`}
+    <div class="callbtns">${ring ? `<button class="cb no" id="cdec">📞</button><button class="cb yes" id="cacc">📞</button>`
+      : `<button class="cb ${k.muted ? "on" : ""}" id="cmute">${k.muted ? "🔇" : "🎙️"}</button><button class="cb no" id="chang">📞</button>`}</div>`;
+  if (k.remote) { const a = $("#callau"); a.srcObject = k.remote; a.play().catch(() => {}); }
+  $("#cacc") && ($("#cacc").onclick = acceptCall); $("#cdec") && ($("#cdec").onclick = declineCall);
+  $("#chang") && ($("#chang").onclick = () => endCall(true));
+  $("#cmute") && ($("#cmute").onclick = () => { k.muted = !k.muted; k.stream?.getAudioTracks().forEach(t => t.enabled = !k.muted); renderCall(); });
+  $("#calltts") && ($("#calltts").onchange = e => { k.tts = e.target.checked; const a = $("#callau"); if (a) a.volume = k.tts ? .35 : 1; if (!k.tts) speechSynthesis?.cancel?.(); });
+  const a = $("#callau"); if (a) a.volume = k.tts ? .35 : 1;
+  o.onclick = e => { const b = e.target.closest("[data-say]"); if (b) speak(b.dataset.say, me.lang); };
+  drawCaps();
+}
+let ringAc = null, ringIv = null;
+function ringTone(on, back) { clearInterval(ringIv); ringIv = null; if (ringAc) { ringAc.close?.(); ringAc = null; } if (!on) return;
+  try { ringAc = new (window.AudioContext || window.webkitAudioContext)(); const beep = () => { if (!ringAc) return; const o = ringAc.createOscillator(), g = ringAc.createGain();
+      o.frequency.value = back ? 425 : 660; g.gain.value = back ? .05 : .12; o.connect(g); g.connect(ringAc.destination); o.start(); o.stop(ringAc.currentTime + (back ? 1 : .6)); };
+    beep(); ringIv = setInterval(beep, back ? 4000 : 1600); } catch {} }
+function vibrate(p) { try { navigator.vibrate?.(p); } catch {} }
+// הדגמה: שיחה מדומה עם כתוביות לדוגמה
+function demoCall() { call.state = "connecting"; renderCall(); setTimeout(() => { if (!call) return; callConnected(); call.vad?.stop();
+  const lines = [["Hello! Can you hear me?", "שלום! אתה שומע אותי?"], ["I'm calling about tomorrow's meeting.", "אני מתקשר בקשר לפגישה של מחר."], ["Is ten o'clock good for you?", "השעה עשר מתאימה לך?"]];
+  lines.forEach((l, i) => setTimeout(() => { if (call) { addCap({ who: "them", o: l[0], tr: me.lang === "he" ? l[1] : l[0] }); if (call.tts) speak(me.lang === "he" ? l[1] : l[0], me.lang); } }, 1500 + i * 4000)); }, 1200); }
+
+// ===== סרטון עם כתוביות מתורגמות =====
+function renderVsub() {
+  const v = st.vsub || (st.vsub = { lang: me.lang, cues: [], orig: false });
+  $("#app").innerHTML = topBar(T("vsub")) + `<div class="scroll" style="padding:10px 14px">
+    <p class="s" style="color:var(--mut)">${esc(T("vsubSub"))}</p>
+    <div class="vbox"><video id="vv" controls playsinline ${v.url ? `src="${esc(v.url)}"` : ""}></video><div class="vcap" id="vcap"></div></div>
+    <div class="vctl" style="padding:10px 0">
+      <button class="btn alt" style="width:auto;margin:0" id="vpick">🎬 ${esc(T("vsubPick"))}</button>
+      <select class="in" id="vl" style="flex:1;min-width:130px">${LANGS.map(([c, n]) => `<option value="${c}" ${c === v.lang ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>
+      <button class="btn grad" style="width:auto;margin:0" id="vgo" ${v.url && !v.busy ? "" : "disabled"}>✨ ${esc(T("vsubMake"))}</button></div>
+    <div id="vprog" class="mut"></div>
+    <div class="vctl" style="padding:6px 0" id="vtools" ${v.cues.length ? "" : "hidden"}>
+      <label class="chip"><input type="checkbox" id="vorig" ${v.orig ? "checked" : ""}> ${esc(T("vsubOrig"))}</label>
+      <label class="chip">A <input type="range" id="vsz" min="14" max="40" value="${v.size || 20}"></label>
+      <button class="btn alt" style="width:auto;margin:0" id="vsrt">⬇ ${esc(T("vsubSrt"))}</button></div>
+    <div id="vlist" class="vlist"></div><div style="height:60px"></div></div>
+    <input type="file" id="vfile" accept="video/*,audio/*" hidden>`;
+  bindBack(); const vv = $("#vv");
+  $("#vpick").onclick = () => $("#vfile").click();
+  $("#vfile").onchange = e => { const f = e.target.files[0]; if (!f) return; if (f.size > 400e6) return toast(T("vsubBig"), 4000);
+    if (v.url?.startsWith("blob:")) URL.revokeObjectURL(v.url); Object.assign(v, { url: URL.createObjectURL(f), file: f, name: f.name, cues: [], busy: false }); renderVsub(); };
+  $("#vl").onchange = e => { v.lang = e.target.value; };
+  $("#vgo").onclick = () => makeSubs(v);
+  $("#vorig") && ($("#vorig").onchange = e => { v.orig = e.target.checked; drawVcue(); });
+  $("#vsz") && ($("#vsz").oninput = e => { v.size = +e.target.value; $("#vcap").style.fontSize = v.size + "px"; });
+  $("#vsrt") && ($("#vsrt").onclick = () => { const p = n => String(n).padStart(2, "0"), f = s => `${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(Math.floor(s % 60))},${String(Math.round((s % 1) * 1000)).padStart(3, "0")}`;
+    const txt = v.cues.map((c, i) => `${i + 1}\n${f(c.s)} --> ${f(c.e)}\n${c.t}${v.orig && c.o ? "\n" + c.o : ""}\n`).join("\n");
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + txt], { type: "text/plain" })); a.download = (v.name || "video").replace(/\.[^.]+$/, "") + "." + v.lang + ".srt"; a.click(); });
+  $("#vcap").style.fontSize = (v.size || 20) + "px";
+  vv.ontimeupdate = drawVcue; vv.onseeked = drawVcue;
+  $("#vlist").onclick = e => { const r = e.target.closest("[data-s]"); if (r) { vv.currentTime = +r.dataset.s + .05; vv.play().catch(() => {}); } };
+  syncTrack(); drawVlist();
+  if (v.busy) $("#vprog").textContent = v.prog || "";
+}
+function drawVcue() { const v = st.vsub, vv = $("#vv"), box = $("#vcap"); if (!v || !vv || !box) return; const t = vv.currentTime;
+  const c = v.cues.find(x => t >= x.s && t <= x.e + .3); box.innerHTML = c ? `<span>${esc(c.t)}${v.orig && c.o ? `<small>${esc(c.o)}</small>` : ""}</span>` : "";
+  document.querySelectorAll("#vlist [data-s]").forEach(r => r.classList.toggle("on", c && +r.dataset.s === c.s)); syncTrack(); }
+// רצועת כתוביות אמיתית — כדי שיופיעו גם במסך מלא
+function syncTrack() { const v = st.vsub, vv = $("#vv"); if (!v || !vv || !window.VTTCue) return;
+  let tr = [...vv.textTracks].find(x => x.label === "ct"); if (!tr) { tr = vv.addTextTrack("subtitles", "ct", v.lang); }
+  const fs = !!document.fullscreenElement || !!document.webkitFullscreenElement; tr.mode = fs ? "showing" : "hidden";
+  if (tr._n !== v.cues.length || tr._o !== v.orig) { [...(tr.cues || [])].forEach(c => tr.removeCue(c)); v.cues.forEach(c => tr.addCue(new VTTCue(c.s, c.e + .3, c.t + (v.orig && c.o ? "\n" + c.o : "")))); tr._n = v.cues.length; tr._o = v.orig; } }
+function drawVlist() { const v = st.vsub, box = $("#vlist"); if (!box) return; $("#vtools") && ($("#vtools").hidden = !v.cues.length);
+  box.innerHTML = v.cues.map(c => `<div class="vrow" data-s="${c.s}"><small>${fmtDur(c.s)}</small><div class="grow"><b>${esc(c.t)}</b>${c.o && c.o !== c.t ? `<i>${esc(c.o)}</i>` : ""}</div></div>`).join(""); }
+async function makeSubs(v) {
+  if (v.busy || !v.url) return; v.busy = true; v.cues = []; const prog = s => { v.prog = s; const el = $("#vprog"); if (el) el.innerHTML = `<span class="typingdots"><i></i><i></i><i></i></span> ${esc(s)}`; };
+  $("#vgo") && ($("#vgo").disabled = true); prog(T("vsubAudio"));
+  try {
+    const ab = v.file ? await v.file.arrayBuffer() : await (await fetch(v.url)).arrayBuffer();
+    const ac = new (window.AudioContext || window.webkitAudioContext)(); const buf = await ac.decodeAudioData(ab); ac.close?.();
+    const rate = 16000, off = new OfflineAudioContext(1, Math.ceil(buf.duration * rate), rate); const s = off.createBufferSource(); s.buffer = buf; s.connect(off.destination); s.start();
+    const pcm = (await off.startRendering()).getChannelData(0); const SEG = 30, n = Math.ceil(buf.duration / SEG);
+    for (let i = 0; i < n; i++) {
+      if (st.vsub !== v) return; prog(`${T("vsubWork")} ${i + 1}/${n}`);
+      const part = pcm.subarray(i * SEG * rate, Math.min(pcm.length, (i + 1) * SEG * rate)); if (part.length < rate / 2) continue;
+      let pk = 0; for (let j = 0; j < part.length; j += 50) pk = Math.max(pk, Math.abs(part[j])); if (pk < 0.01) continue;
+      const data = await blobB64(pcmWav(part, rate)); let r = null;
+      for (let tries = 0; tries < 3 && !r; tries++) { try { r = await B.ai("subs", { mime: "audio/wav", data, lang: v.lang }); } catch (e) { console.error(e); await sleep(2500 * (tries + 1)); } }
+      (r?.lines || []).forEach(l => { const a = Math.max(0, +l.s || 0), b = Math.max(a + .8, +l.e || a + 2); if (!l.t && !l.o) return;
+        v.cues.push({ s: i * SEG + Math.min(a, SEG), e: i * SEG + Math.min(b, SEG + 2), t: (l.t || l.o || "").trim(), o: (l.o || "").trim() }); });
+      v.cues.sort((x, y) => x.s - y.s); drawVlist(); drawVcue();
+    }
+    prog(""); v.prog = ""; toast(v.cues.length ? "✅ " + T("vsubDone") : T("noText"), 3000);
+  } catch (e) { console.error(e); prog(""); toast(T("vsubErr"), 4000); }
+  v.busy = false; $("#vgo") && ($("#vgo").disabled = false); $("#vprog") && ($("#vprog").textContent = "");
+}
+function pcmWav(pcm, rate) {
+  const dv = new DataView(new ArrayBuffer(44 + pcm.length * 2)); const w = (o, s) => [...s].forEach((c, i) => dv.setUint8(o + i, c.charCodeAt(0)));
+  w(0, "RIFF"); dv.setUint32(4, 36 + pcm.length * 2, true); w(8, "WAVE"); w(12, "fmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+  dv.setUint32(24, rate, true); dv.setUint32(28, rate * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); w(36, "data"); dv.setUint32(40, pcm.length * 2, true);
+  for (let i = 0; i < pcm.length; i++) dv.setInt16(44 + i * 2, Math.max(-1, Math.min(1, pcm[i])) * 0x7fff, true);
+  return new Blob([dv], { type: "audio/wav" });
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-vsub]"); if (!b) return; e.preventDefault(); e.stopPropagation();
+  st.vsub = { lang: me.lang, cues: [], orig: false, url: b.dataset.vsub, name: b.dataset.vname || "video" }; nav("vsub"); }, true);
+document.addEventListener("fullscreenchange", () => syncTrack());
+
 (async function boot() {
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
   navigator.serviceWorker?.addEventListener("message", e => { if (e.data?.chat && me) openChat(e.data.chat); });

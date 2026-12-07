@@ -29,6 +29,13 @@ S.en = {
   neverTr:"Never translate these languages", neverTrSub:"Messages in these languages will be shown as they are", theme:"App colors", darkMode:"Dark mode", autoRead:"Read aloud automatically",
   camText:"Text", camObject:"Objects", wrongTrSub:"Write the correct translation. It is saved for you, and you can add a term to this chat's glossary so it is always translated right.", addGlossary:"Add to glossary (optional):",
   correctSub:"Fix the other person's sentence and/or add a note. Both of you will see it.", correctText:"Corrected text", noteLabel:"Note (optional)", removeCorr:"Remove correction",
+  voiceCall:"Voice call", callOut:"Outgoing call", callIn:"Incoming call", callDeclined:"Call declined", callNoAnswer:"No answer", callMissed:"Missed call",
+  callBusy:"You're already in a call", callPeerBusy:"The other side is in another call", callFailed:"The call couldn't connect (network blocked). Try Wi-Fi.",
+  incomingCall:"Incoming call…", calling:"Calling…", connecting:"Connecting…", callReadTr:"Read translation aloud", youSaid:"You said",
+  callCtx:"Live phone call - short spoken sentence",
+  vsub:"Video with subtitles", vsubSub2:"Your language subtitles for any video", vsubSub:"Pick a video from your phone (or open one sent in a chat). The app listens to the speech and writes subtitles in the language you choose. Tap a line to jump to it.",
+  vsubPick:"Choose video", vsubMake:"Create subtitles", vsubOrig:"Show original too", vsubSrt:"Download subtitles (SRT)", vsubBig:"The video is too large (max 400MB)",
+  vsubAudio:"Extracting the audio…", vsubWork:"Writing subtitles", vsubDone:"Subtitles ready", vsubErr:"Couldn't read this video. Try MP4.", vsubBtn:"Subtitles in my language",
   appLogo:"App picture", appLogoSub:"Shown on the login screen and at the top of the app, for everyone", resetLogo:"Back to default",
   signIn:"Log in", signUp:"Sign up", createAccount:"Create account", password:"Password", password2:"Repeat password", pwMin:"At least 6 characters",
   pwMismatch:"The passwords don't match", forgotPw:"Forgot password?", sendReset:"Send me a reset link", resetSent:"We sent you an email with a link to set a new password. Check spam too.",
@@ -88,7 +95,10 @@ S.en = {
   members:"{n} members", you:"You", error:"Something went wrong. Try again.", noChats:"No chats yet — press + to start",
   addContact:"Add contact", invite:"Invite", contacts:"Contacts", install:"Install the app",
   installSub:"Add to home screen for an icon like a regular app", loading:"Loading…",
-  helpHtml:`<h3>New in update 9</h3><ul>
+  helpHtml:`<h3>New in update 10</h3><ul>
+<li><b>📞 Translated voice calls</b> — in a private chat tap 📞 at the top. You talk in your language, the other side hears you, and also sees (and can hear read aloud) the translation in his language. You see what he said translated into yours. 🎙️ mutes the mic, the red button hangs up. Works best on Wi‑Fi; some mobile networks block direct calls.</li>
+<li><b>🎬 Video with subtitles</b> — Tools → "Video with subtitles": pick a video, choose a language and tap "Create subtitles". Subtitles appear on the video (also in full screen), you can show the original too, change the size, jump to any line and download an SRT file. A video sent in a chat has a "Subtitles in my language" button under it.</li></ul>
+<h3>New in update 9</h3><ul>
 <li><b>✨ Improve / tone</b> next to the text box: fix mistakes or make the message formal / friendly / respectful before sending.</li>
 <li><b>🌐 Translation display</b> (chat ⋮ menu): translation only, translation + original, or no translation; plus read-aloud speed and voice per chat.</li>
 <li><b>Tap a received message</b>: 🛠️ Wrong translation, 📝 Correct / note (red/green correction both sides see), 🗣️ How to pronounce, 🔍 Word meaning (save to My words), 🔗 Summarize link.</li>
@@ -133,6 +143,13 @@ S.he = {
   neverTr:"שפות שלא לתרגם אף פעם", neverTrSub:"הודעות בשפות האלה יוצגו כמו שהן", theme:"צבעי האפליקציה", darkMode:"מצב כהה", autoRead:"הקראה אוטומטית",
   camText:"טקסט", camObject:"חפצים", wrongTrSub:"כתוב את התרגום הנכון. הוא נשמר אצלך, ואפשר להוסיף מונח למילון של השיחה כדי שיתורגם נכון תמיד.", addGlossary:"הוספה למילון (לא חובה):",
   correctSub:"תקן את המשפט של הצד השני ו/או הוסף הערה. שניכם תראו אותה.", correctText:"הנוסח המתוקן", noteLabel:"הערה (לא חובה)", removeCorr:"הסר תיקון",
+  voiceCall:"שיחה קולית", callOut:"שיחה יוצאת", callIn:"שיחה נכנסת", callDeclined:"השיחה נדחתה", callNoAnswer:"אין מענה", callMissed:"שיחה שלא נענתה",
+  callBusy:"אתה כבר בשיחה", callPeerBusy:"הצד השני נמצא בשיחה אחרת", callFailed:"השיחה לא הצליחה להתחבר (הרשת חוסמת). נסה דרך Wi‑Fi.",
+  incomingCall:"שיחה נכנסת…", calling:"מתקשר…", connecting:"מתחבר…", callReadTr:"הקרא את התרגום בקול", youSaid:"אמרת",
+  callCtx:"Live phone call - short spoken sentence",
+  vsub:"סרטון עם כתוביות", vsubSub2:"כתוביות בשפה שלך לכל סרטון", vsubSub:"בחר סרטון מהטלפון (או פתח סרטון שנשלח בשיחה). האפליקציה מקשיבה לדיבור וכותבת כתוביות בשפה שתבחר. לחיצה על שורה קופצת אליה בסרטון.",
+  vsubPick:"בחר סרטון", vsubMake:"צור כתוביות", vsubOrig:"הצג גם את המקור", vsubSrt:"הורד כתוביות (SRT)", vsubBig:"הסרטון גדול מדי (עד 400MB)",
+  vsubAudio:"מחלץ את הקול מהסרטון…", vsubWork:"כותב כתוביות", vsubDone:"הכתוביות מוכנות", vsubErr:"לא הצלחתי לקרוא את הסרטון. נסה קובץ MP4.", vsubBtn:"כתוביות בשפה שלי",
   appLogo:"תמונת האפליקציה", appLogoSub:"מופיעה במסך הכניסה ולמעלה באפליקציה — אצל כולם", resetLogo:"חזרה לברירת מחדל",
   signIn:"כניסה", signUp:"הרשמה", createAccount:"יצירת חשבון", password:"סיסמה", password2:"הסיסמה שוב", pwMin:"לפחות 6 תווים",
   pwMismatch:"הסיסמאות לא זהות", forgotPw:"שכחתי סיסמה", sendReset:"שלחו לי קישור לאיפוס", resetSent:"שלחנו לך מייל עם קישור לבחירת סיסמה חדשה. כדאי לבדוק גם בספאם.",
@@ -192,7 +209,10 @@ S.he = {
   members:"{n} משתתפים", you:"אתה", error:"משהו השתבש. נסה שוב.", noChats:"עדיין אין שיחות — לחץ + כדי להתחיל",
   addContact:"הוספת איש קשר", invite:"הזמנה", contacts:"אנשי קשר", install:"התקנת האפליקציה",
   installSub:"הוספה למסך הבית — אייקון כמו אפליקציה רגילה", loading:"טוען…",
-  helpHtml:`<h3>חדש בעדכון 9</h3><ul>
+  helpHtml:`<h3>חדש בעדכון 10</h3><ul>
+<li><b>📞 שיחות קול מתורגמות</b> — בשיחה פרטית לוחצים על 📞 למעלה. אתה מדבר בשפה שלך, הצד השני שומע אותך, ובנוסף רואה (ויכול לשמוע בהקראה) את התרגום בשפה שלו. אתה רואה את מה שהוא אמר מתורגם לשפה שלך. 🎙️ משתיק את המיקרופון, הכפתור האדום מנתק. עובד הכי טוב ב‑Wi‑Fi; יש רשתות סלולריות שחוסמות שיחה ישירה.</li>
+<li><b>🎬 סרטון עם כתוביות</b> — כלים ← "סרטון עם כתוביות": בוחרים סרטון, בוחרים שפה ולוחצים "צור כתוביות". הכתוביות מופיעות על הסרטון (גם במסך מלא), אפשר להציג גם את המקור, לשנות גודל, לקפוץ לכל שורה ולהוריד קובץ SRT. מתחת לסרטון שנשלח בשיחה יש כפתור "כתוביות בשפה שלי".</li></ul>
+<h3>חדש בעדכון 9</h3><ul>
 <li><b>✨ שיפור / טון</b> — כפתור ליד שדה הכתיבה: מתקן שגיאות, או הופך את ההודעה לרשמית / ידידותית / מכבדת, לפני השליחה.</li>
 <li><b>🌐 תצוגת תרגום</b> (בתפריט ⋮ של השיחה): תרגום בלבד, תרגום + מקור (עם קו מפריד), או בלי תרגום. שם גם בוחרים מהירות וקול הקראה לשיחה.</li>
 <li><b>לחיצה על הודעה של הצד השני</b>: 🛠️ "התרגום לא נכון" — כותבים תרגום נכון ואפשר להוסיף מונח למילון השיחה; 📝 "תיקון / הערה" — תיקון בקו אדום וירוק שגם הצד השני רואה; 🗣️ "איך מבטאים"; 🔍 "פירוש מילה" — פירוש, דרכים אחרות להגיד, הגייה, ושמירה ל"המילים שלי"; 🔗 "סיכום הקישור".</li>
