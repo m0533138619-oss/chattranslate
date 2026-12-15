@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="a11y_desc">WhatsTranslate קורא את ההודעות בצ\'אט הפתוח בוואטסאפ רק כדי להציג תרגום מתחתיהן ולתרגם את מה שאתה כותב. ההודעות נשלחות לתרגום בשרת ולא נשמרות.</string>
+</resources>

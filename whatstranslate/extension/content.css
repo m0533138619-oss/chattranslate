@@ -1,0 +1,8 @@
+.wt-lang{margin-inline:8px;padding:6px 8px;border-radius:8px;border:1px solid #25d366;background:#fff;color:#075e54;font-size:14px;cursor:pointer}
+.wt-tr{margin-top:4px;padding-top:4px;border-top:1px dashed #9bbcb3;color:#0b6b5c;font-size:14px;direction:auto}
+.wt-send{margin-inline:6px;padding:8px 12px;border:0;border-radius:18px;background:#25d366;color:#fff;font-size:14px;cursor:pointer}
+.wt-pop{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);z-index:9999;width:min(520px,90vw);background:#fff;color:#111;border-radius:12px;box-shadow:0 8px 30px #0004;padding:14px;direction:rtl}
+.wt-pop-t{white-space:pre-wrap;direction:auto;font-size:15px;margin-bottom:10px}
+.wt-pop-b button{padding:8px 14px;margin-inline-end:8px;border:0;border-radius:8px;cursor:pointer;font-size:14px}
+.wt-pop .ok{background:#25d366;color:#fff}.wt-pop .no{background:#eee}
+.wt-toast{position:fixed;top:20px;left:50%;transform:translateX(-50%);z-index:9999;background:#075e54;color:#fff;padding:10px 16px;border-radius:8px;direction:rtl}

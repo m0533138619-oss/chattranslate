@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "WhatsTranslate",
+  "version": "0.1.0",
+  "description": "תרגום אוטומטי בוואטסאפ ווב – שפה לכל איש קשר",
+  "permissions": ["storage"],
+  "host_permissions": ["https://web.whatsapp.com/*", "https://*.workers.dev/*", "https://translate.googleapis.com/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [{ "matches": ["https://web.whatsapp.com/*"], "js": ["content.js"], "css": ["content.css"], "run_at": "document_idle" }],
+  "action": { "default_popup": "popup.html", "default_title": "WhatsTranslate" }
+}

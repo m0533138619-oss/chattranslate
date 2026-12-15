@@ -1,0 +1,7 @@
+name = "whatstranslate"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[[kv_namespaces]]
+binding = "LIC"
+id = "PUT_KV_ID_HERE"
