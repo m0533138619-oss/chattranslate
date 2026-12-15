@@ -7,7 +7,7 @@
     </queries>
     <application
         android:label="WhatsTranslate"
-        android:icon="@android:drawable/ic_menu_sort_alphabetically"
+        android:icon="@mipmap/ic_launcher"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light">
         <activity android:name=".MainActivity" android:exported="true">

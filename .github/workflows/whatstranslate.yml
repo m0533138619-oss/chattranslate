@@ -1,7 +1,7 @@
 name: WhatsTranslate build
 on:
   push:
-    paths: ['whatstranslate/**', '.github/workflows/whatstranslate.yml']
+    paths: ['whatstranslate/**', '.github/workflows/whatstranslate.yml', '!whatstranslate/*.apk', '!whatstranslate/*.zip']
   workflow_dispatch:
 
 permissions:
@@ -23,6 +23,13 @@ jobs:
         run: |
           cp whatstranslate/android/app/build/outputs/apk/debug/app-debug.apk WhatsTranslate.apk
           cd whatstranslate/extension && zip -r ../../WhatsTranslate-chrome.zip . && cd -
+      - name: Put files on the download page
+        run: |
+          cp WhatsTranslate.apk WhatsTranslate-chrome.zip whatstranslate/
+          git config user.name "WhatsTranslate build"; git config user.email "actions@github.com"
+          git add whatstranslate/WhatsTranslate.apk whatstranslate/WhatsTranslate-chrome.zip
+          git commit -m "WhatsTranslate: קבצי הורדה [skip ci]" || true
+          git push
       - name: Publish to release "whatstranslate"
         uses: softprops/action-gh-release@v2
         with:

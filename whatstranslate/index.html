@@ -4,40 +4,74 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WhatsTranslate – הורדה</title>
+<link rel="icon" href="logo-192.png">
 <style>
-body{margin:0;font:17px/1.6 system-ui,Arial,sans-serif;background:#fff;color:#10201c}
-header{background:#00463c;color:#fff;padding:36px 20px}
-h1{margin:0;font-size:38px;line-height:1.1}header p{color:#e6f5c8;margin:8px 0 0}
-main{max-width:760px;margin:auto;padding:20px}
-.card{border:1px solid #dfe8e5;border-radius:14px;padding:20px;margin:18px 0}
-h2{margin:0 0 8px;font-size:24px}
-a.btn{display:inline-block;background:#25d366;color:#fff;text-decoration:none;padding:14px 22px;border-radius:10px;font-weight:700;margin:8px 0}
-ol{padding-inline-start:22px}
+*{box-sizing:border-box}
+body{margin:0;font:17px/1.6 system-ui,Arial,sans-serif;background:#00463c;color:#fff;min-height:100vh}
+.hero{text-align:center;padding:48px 20px 34px}
+.hero img{width:128px;height:128px;border-radius:30px;box-shadow:0 14px 40px #0006}
+h1{margin:18px 0 4px;font-size:40px;line-height:1.05}
+.sub{color:#e6f5c8;margin:0}
+.box{background:#fff;color:#10201c;border-radius:26px 26px 0 0;padding:28px 20px 40px;min-height:60vh}
+.in{max-width:520px;margin:auto}
+button{width:100%;font:700 20px system-ui;border:0;border-radius:16px;padding:18px;background:#25d366;color:#fff;cursor:pointer}
+button:disabled{opacity:.7}
+.bar{height:16px;background:#e3ece9;border-radius:10px;overflow:hidden;margin:20px 0 8px;display:none}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#25d366,#00a884);transition:width .15s}
+.pct{text-align:center;font-weight:700;font-size:22px;display:none}
+.st{text-align:center;color:#506660;min-height:1.6em}
+h2{font-size:21px;margin:30px 0 6px}
+ol{padding-inline-start:22px;margin:0}
+li{margin:6px 0}
+.alt{display:block;text-align:center;margin-top:14px;color:#00463c}
 </style>
 </head>
 <body>
-<header><h1>WhatsTranslate</h1><p>תרגום אוטומטי בתוך הוואטסאפ – שפה נפרדת לכל איש קשר</p></header>
-<main>
-<div class="card">
-  <h2>לטלפון (אנדרואיד)</h2>
-  <a class="btn" href="https://github.com/m0533138619-oss/chattranslate/releases/download/whatstranslate/WhatsTranslate.apk">הורדת האפליקציה</a>
+<section class="hero">
+  <img src="logo-192.png" alt="">
+  <h1>WhatsTranslate</h1>
+  <p class="sub">תרגום אוטומטי בתוך הוואטסאפ, בכל השפות</p>
+</section>
+<section class="box"><div class="in">
+  <button id="go">הורדה לטלפון (אנדרואיד)</button>
+  <div class="bar" id="bar"><i id="fill"></i></div>
+  <div class="pct" id="pct">0%</div>
+  <div class="st" id="st"></div>
+
+  <h2>אחרי ההורדה</h2>
   <ol>
-    <li>לוחצים על הכפתור ומורידים.</li>
-    <li>פותחים את הקובץ שירד ומאשרים "התקנה ממקור לא ידוע".</li>
-    <li>פותחים את WhatsTranslate ולוחצים "פתח הגדרות נגישות", בוחרים WhatsTranslate ומפעילים.</li>
-    <li>נכנסים לצ'אט בוואטסאפ, לוחצים על "תרגום" למעלה ובוחרים שפה.</li>
+    <li>פותחים את הקובץ WhatsTranslate שירד.</li>
+    <li>אם נשאלים על "התקנה ממקור לא ידוע" – לוחצים "אפשר".</li>
+    <li>פותחים את האפליקציה ולוחצים "פתח הגדרות נגישות", בוחרים WhatsTranslate ומפעילים.</li>
+    <li>נכנסים לצ'אט בוואטסאפ, לוחצים על "תרגום" ובוחרים שפה.</li>
   </ol>
-</div>
-<div class="card">
+
   <h2>למחשב (וואטסאפ ווב בכרום)</h2>
-  <a class="btn" href="https://github.com/m0533138619-oss/chattranslate/releases/download/whatstranslate/WhatsTranslate-chrome.zip">הורדת התוסף</a>
   <ol>
-    <li>מורידים ומחלצים את הקובץ לתיקייה.</li>
-    <li>בכרום נכנסים לכתובת chrome://extensions</li>
-    <li>מדליקים למעלה "מצב מפתח", לוחצים "טען פריט לא ארוז" ובוחרים את התיקייה.</li>
-    <li>פותחים את web.whatsapp.com, נכנסים לצ'אט ובוחרים שפה בכפתור שליד שם איש הקשר.</li>
+    <li><a href="WhatsTranslate-chrome.zip">מורידים את התוסף</a> ומחלצים לתיקייה.</li>
+    <li>בכרום נכנסים ל-chrome://extensions ומדליקים "מצב מפתח".</li>
+    <li>לוחצים "טען פריט לא ארוז" ובוחרים את התיקייה.</li>
   </ol>
-</div>
-</main>
+  <a class="alt" href="WhatsTranslate.apk">ההורדה לא עובדת? לחצו כאן להורדה רגילה</a>
+</div></section>
+<script>
+{
+const go=document.getElementById('go'),bar=document.getElementById('bar'),fill=document.getElementById('fill'),pct=document.getElementById('pct'),st=document.getElementById('st');
+go.onclick=async()=>{
+  go.disabled=true;go.textContent='מוריד…';bar.style.display='block';pct.style.display='block';st.textContent='';
+  try{
+    const r=await fetch('WhatsTranslate.apk?v='+Date.now());
+    if(!r.ok)throw 0;
+    const total=+r.headers.get('Content-Length')||0,rd=r.body.getReader(),parts=[];let got=0;
+    for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;
+      const p=total?Math.min(99,Math.round(got/total*100)):Math.min(95,Math.round(got/250));fill.style.width=p+'%';pct.textContent=p+'%';}
+    fill.style.width='100%';pct.textContent='100%';
+    const url=URL.createObjectURL(new Blob(parts,{type:'application/vnd.android.package-archive'}));
+    const a=document.createElement('a');a.href=url;a.download='WhatsTranslate.apk';document.body.appendChild(a);a.click();a.remove();
+    go.textContent='ההורדה הסתיימה ✓';st.textContent='עכשיו פותחים את הקובץ מההתראות או מתיקיית ההורדות';
+  }catch(e){go.disabled=false;go.textContent='נסה שוב';st.textContent='ההורדה נכשלה. אפשר ללחוץ על "הורדה רגילה" למטה';}
+};
+}
+</script>
 </body>
 </html>
