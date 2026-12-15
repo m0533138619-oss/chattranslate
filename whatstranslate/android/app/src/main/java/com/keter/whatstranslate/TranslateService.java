@@ -105,6 +105,8 @@ public class TranslateService extends AccessibilityService {
         item(show ? "👁  הסתר תרגומים בצ'אט" : "👁  הצג תרגומים בצ'אט", v -> {
             Api.prefs(this).edit().putBoolean("showTr", !show).apply(); closeMenus(); refresh(); });
         divider();
+        item("🎙  הודעה קולית בשפה שלו", v -> { closeMenus(); Intent i = new Intent(this, VoiceActivity.class);
+            i.putExtra("lang", Api.langFor(this, contact)); i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(i); });
         item("🗣  פנים אל פנים", v -> open(FaceActivity.class));
         item("📷  צילום ותרגום", v -> open(PhotoActivity.class));
         item("📍  כרטיס כתובת לנהג", v -> open(CardActivity.class));

@@ -27,6 +27,17 @@
         <activity android:name=".CardActivity" android:exported="false" />
         <activity android:name=".CurrencyActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".OfflineActivity" android:exported="false" />
+        <activity android:name=".VoiceActivity" android:exported="true" android:launchMode="singleTop" android:label="WhatsTranslate – תרגום הודעה קולית">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="audio/*" />
+            </intent-filter>
+        </activity>
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="com.keter.whatstranslate.files"
+            android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/files" />
+        </provider>
         <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="ocr" />
         <service
             android:name=".TranslateService"

@@ -13,6 +13,7 @@ public class MainActivity extends Activity {
         LinearLayout b = Ui.page(this, "WhatsTranslate", "תרגום בוואטסאפ ובכל מקום – גם בחו\"ל");
 
         b.addView(Ui.label(this, "כלים לטיול"));
+        open(b, "🎙  הודעות קוליות – לשלוח ולקבל", VoiceActivity.class, Ui.GREEN);
         open(b, "🗣  פנים אל פנים – מדברים ושומעים", FaceActivity.class, Ui.GREEN);
         open(b, "📷  צילום ותרגום – שלט, תפריט, פתק", PhotoActivity.class, Ui.GREEN);
         open(b, "📍  כרטיס כתובת לנהג", CardActivity.class, Ui.GREEN);
