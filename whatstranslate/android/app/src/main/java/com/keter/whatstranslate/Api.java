@@ -46,8 +46,13 @@ public class Api {
     /** ללא שפת מקור ידועה */
     public static void translate(Context c, String text, String target, Cb cb) { translate(c, text, "auto", target, cb); }
 
-    /** source = שפת המקור אם ידועה ("auto" אם לא). בלי אינטרנט – עובר לתרגום במכשיר */
-    public static void translate(Context c, String text, String source, String target, Cb cb) {
+    public static void translate(Context c, String text, String source, String target, Cb cb) { translate(c, text, source, target, null, cb); }
+
+    /**
+     * source = שפת המקור אם ידועה ("auto" אם לא). context = ההודעות האחרונות בשיחה (לא חובה).
+     * סדר: AI של Groq (אם יש מפתח) ← גוגל ← תרגום במכשיר בלי אינטרנט
+     */
+    public static void translate(Context c, String text, String source, String target, String context, Cb cb) {
         String hit = cached(text, target);
         if (hit != null) { cb.done(hit, null); return; }
         Context app = c.getApplicationContext();
@@ -55,8 +60,11 @@ public class Api {
         String license = prefs(c).getString("license", "");
         pool.execute(() -> {
             try {
-                String t;
-                if (server.contains("SUBDOMAIN")) t = google(text, source, target);
+                String t = null;
+                String key = prefs(c).getString("groqKey", "");
+                if (!key.isEmpty()) { try { t = groq(key, text, target, context); } catch (Exception ignored) {} }
+                if (t != null) { /* תורגם ב-AI */ }
+                else if (server.contains("SUBDOMAIN")) t = google(text, source, target);
                 else {
                     JSONObject r = post(server + "/translate", new JSONObject().put("license", license).put("text", text).put("target", target));
                     if (!r.has("text")) { String e = r.optString("error", "שגיאה"); main.post(() -> cb.done(null, e)); return; }
@@ -72,6 +80,33 @@ public class Api {
                 }));
             }
         });
+    }
+
+    private static final String[][] EN = {{"he","Hebrew"},{"pl","Polish"},{"en","English"},{"ru","Russian"},{"uk","Ukrainian"},{"fr","French"},
+        {"de","German"},{"es","Spanish"},{"it","Italian"},{"pt","Portuguese"},{"ar","Arabic"},{"yi","Yiddish"},{"th","Thai"},{"zh","Chinese"},
+        {"hi","Hindi"},{"am","Amharic"},{"tr","Turkish"},{"ro","Romanian"},{"hu","Hungarian"},{"cs","Czech"},{"tl","Filipino"},{"ja","Japanese"}};
+    private static String en(String code) { for (String[] l : EN) if (l[0].equals(code)) return l[1]; return code; }
+
+    /** תרגום חכם בעזרת מודל AI של Groq – מבין את ההקשר של השיחה */
+    private static String groq(String key, String text, String target, String context) throws Exception {
+        String sys = "You translate WhatsApp chat messages into " + en(target) + ". Translate naturally, like a native speaker would write in a chat. "
+                + "Keep the tone, emojis, names, numbers and addresses. Return ONLY the translation of the message, with no quotes or explanations. "
+                + "If the message is already in " + en(target) + ", return it unchanged.";
+        if (context != null && !context.trim().isEmpty())
+            sys += "\nRecent messages in this conversation, for context only (do not translate them):\n" + context;
+        JSONArray msgs = new JSONArray()
+                .put(new JSONObject().put("role", "system").put("content", sys))
+                .put(new JSONObject().put("role", "user").put("content", text));
+        JSONObject body = new JSONObject().put("model", "llama-3.3-70b-versatile").put("temperature", 0.2).put("messages", msgs);
+        HttpURLConnection h = (HttpURLConnection) new URL("https://api.groq.com/openai/v1/chat/completions").openConnection();
+        h.setRequestMethod("POST"); h.setDoOutput(true); h.setConnectTimeout(8000); h.setReadTimeout(20000);
+        h.setRequestProperty("Authorization", "Bearer " + key);
+        h.setRequestProperty("Content-Type", "application/json");
+        try (OutputStream o = h.getOutputStream()) { o.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
+        if (h.getResponseCode() >= 400) throw new Exception("groq " + h.getResponseCode());
+        String out = new JSONObject(read(h.getInputStream())).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content").trim();
+        if (out.isEmpty()) throw new Exception("empty");
+        return out;
     }
 
     private static String google(String text, String source, String target) throws Exception {

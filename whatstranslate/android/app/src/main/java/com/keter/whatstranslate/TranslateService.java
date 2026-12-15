@@ -192,6 +192,7 @@ public class TranslateService extends AccessibilityService {
         layer.removeAllViews();
         if (lang.equals("off") || !Api.prefs(this).getBoolean("showTr", true)) return;
         List<AccessibilityNodeInfo> msgs = root.findAccessibilityNodeInfosByViewId(pkg + ":id/message_text");
+        String ctx = context(msgs);
         for (AccessibilityNodeInfo m : msgs) {
             CharSequence cs = m.getText(); if (cs == null) continue;
             String text = cs.toString().trim();
@@ -200,8 +201,19 @@ public class TranslateService extends AccessibilityService {
             if (mr.height() <= 0) continue;
             String hit = Api.cached(text, MY_LANG);
             if (hit != null) addLabel(hit, mr);
-            else Api.translate(this, text, srcLang, MY_LANG, (t, err) -> { if (t != null) { h.removeCallbacks(refresh); h.postDelayed(refresh, 50); } });
+            else Api.translate(this, text, srcLang, MY_LANG, ctx, (t, err) -> { if (t != null) { h.removeCallbacks(refresh); h.postDelayed(refresh, 50); } });
         }
+    }
+
+    /** ההודעות האחרונות שעל המסך – כדי שה-AI יבין על מה מדברים */
+    private String context(List<AccessibilityNodeInfo> msgs) {
+        StringBuilder sb = new StringBuilder();
+        int from = Math.max(0, msgs.size() - 8);
+        for (int i = from; i < msgs.size(); i++) {
+            CharSequence cs = msgs.get(i).getText();
+            if (cs != null && cs.length() > 0) sb.append("- ").append(cs.length() > 300 ? cs.subSequence(0, 300) : cs).append('\n');
+        }
+        return sb.toString();
     }
 
     private void addLabel(String text, Rect under) {
@@ -227,7 +239,10 @@ public class TranslateService extends AccessibilityService {
         if (cs == null || cs.toString().trim().isEmpty()) { toast("כתוב קודם הודעה בעברית"); return; }
         AccessibilityNodeInfo target = entryNode;
         toast("מתרגם…");
-        Api.translate(this, cs.toString().trim(), "he", lang, (t, err) -> {
+        String ctx = "";
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root != null) ctx = context(root.findAccessibilityNodeInfosByViewId(pkg + ":id/message_text"));
+        Api.translate(this, cs.toString().trim(), "he", lang, ctx, (t, err) -> {
             if (t == null) { toast(err); return; }
             showPreview(t, () -> {
                 Bundle b = new Bundle();
