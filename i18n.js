@@ -109,7 +109,9 @@ S.en = {
   members:"{n} members", you:"You", error:"Something went wrong. Try again.", noChats:"No chats yet — press + to start",
   addContact:"Add contact", invite:"Invite", contacts:"Contacts", install:"Install the app",
   installSub:"Add to home screen for an icon like a regular app", loading:"Loading…",
-  helpHtml:`<h3>New in update 14</h3><ul>
+  helpHtml:`<h3>New in update 15</h3><ul>
+<li><b>📝 Dictation</b> — a new button next to the record button. Tap, speak, and tap again: your words are written as text in the box. You can fix them and only then send. Unlike a voice message, this sends text, not a recording.</li></ul>
+<h3>New in update 14</h3><ul>
 <li><b>🎥 Video calls with subtitles</b> — in a private chat tap 🎥. You see each other, and the translated subtitles run on the screen. 📷 turns the camera off, 🔄 switches to the back camera.</li>
 <li><b>💡 Suggested replies</b> — under the last message you received, 3 short answers in your language. Tap one and it is sent, translated. You can turn this off in Settings.</li>
 <li><b>Share from any app</b> — select text in WhatsApp, email or a website → Share → ChatTranslate. The translation appears at once; you can pick another language, copy or listen.</li>
@@ -257,7 +259,9 @@ S.he = {
   members:"{n} משתתפים", you:"אתה", error:"משהו השתבש. נסה שוב.", noChats:"עדיין אין שיחות — לחץ + כדי להתחיל",
   addContact:"הוספת איש קשר", invite:"הזמנה", contacts:"אנשי קשר", install:"התקנת האפליקציה",
   installSub:"הוספה למסך הבית — אייקון כמו אפליקציה רגילה", loading:"טוען…",
-  helpHtml:`<h3>חדש בעדכון 14</h3><ul>
+  helpHtml:`<h3>חדש בעדכון 15</h3><ul>
+<li><b>📝 מתמלל</b> — ליד כפתור ההקלטה יש כפתור חדש. לוחצים, מדברים, ולוחצים שוב: הדיבור נכתב כטקסט בתיבה. אפשר לתקן אותו ורק אז לשלוח. שונה מהודעה קולית: כאן נשלח טקסט ולא הקלטה.</li></ul>
+<h3>חדש בעדכון 14</h3><ul>
 <li><b>🎥 שיחות וידאו עם כתוביות</b> — בשיחה פרטית לוחצים על 🎥. רואים אחד את השני, והכתוביות המתורגמות רצות על המסך. 📷 מכבה את המצלמה, 🔄 מחליף למצלמה האחורית.</li>
 <li><b>💡 תשובות מוכנות</b> — מתחת להודעה האחרונה שקיבלת מופיעות 3 תשובות קצרות בשפה שלך. לוחצים, והתשובה נשלחת מתורגמת. אפשר לכבות בהגדרות.</li>
 <li><b>שיתוף מכל אפליקציה</b> — מסמנים טקסט בוואטסאפ, במייל או באתר ← שתף ← ChatTranslate. התרגום מופיע מיד; אפשר לבחור שפה אחרת, להעתיק או להשמיע.</li>
@@ -289,7 +293,7 @@ S.he = {
 <li><b>📥 בקשות</b>: הודעות מאנשים שלא באנשי הקשר מופיעות בלשונית נפרדת. אפשר לשמור אותם כאיש קשר.</li>
 <li><b>📬 פספסת הרבה הודעות?</b> כשנכנסים לשיחה עם 15 הודעות חדשות ומעלה מופיע כפתור סיכום.</li>
 <li><b>💱 המרה</b>: סכום כסף או יחידות (מייל, פאונד, °F…) בהודעה — מוצגת המרה למטבע וליחידות שלך.</li>
-<li><b>📎 צירוף</b>: אפשר לבחור כמה תמונות בבת אחת; 🎙️ "הכתבה" — מדברים והטקסט נכתב בתיבה לפני השליחה.</li>
+<li><b>📎 צירוף</b>: אפשר לבחור כמה תמונות בבת אחת; 🎙️ "הכתבה" (או הכפתור 📝 ליד ההקלטה) — מדברים והטקסט נכתב בתיבה לפני השליחה.</li>
 <li><b>📤 ייצוא שיחה</b> לקובץ טקסט עם המקור והתרגום (בתפריט ⋮).</li>
 <li><b>תחום השיחה</b>: בחלון ההקשר יש כפתורי תחום (רפואה, עסקים, בנייה…) שמשפרים את דיוק התרגום.</li>
 <li><b>מצלמה חיה</b>: מצב "חפצים" — מצלמים חפץ ומקבלים את שמו בשפה שבחרת + איך מבטאים.</li>

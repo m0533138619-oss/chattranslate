@@ -270,6 +270,7 @@ const ICON = {
   search: '<svg viewBox="0 0 24 24"><path d="M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 9.5 16a6.5 6.5 0 0 0 4.2-1.6l.3.3v.8l5 5 1.5-1.5-5-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/></svg>',
   cam: '<svg viewBox="0 0 24 24"><path d="M9 3 7.2 5H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3H9zm3 15a5 5 0 1 1 0-10 5 5 0 0 1 0 10z"/></svg>',
   send: '<svg viewBox="0 0 24 24"><path d="M2 21 23 12 2 3v7l15 2-15 2z"/></svg>',
+  dict: '<svg viewBox="0 0 24 24"><path d="M9 12a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v4a3 3 0 0 0 3 3zm4.5-3H15a6 6 0 0 1-5.25 5.95V17h-1.5v-2.05A6 6 0 0 1 3 9h1.5a4.5 4.5 0 0 0 9 0zM14 18h8v1.6h-8zm0-3.2h8v1.6h-8zM3 18h9v1.6H3z"/></svg>',
   mic: '<svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11h-2z"/></svg>',
   clip: '<svg viewBox="0 0 24 24"><path d="M16.5 6v11.5a4 4 0 0 1-8 0V5a2.5 2.5 0 0 1 5 0v10.5a1 1 0 0 1-2 0V6H10v9.5a2.5 2.5 0 0 0 5 0V5a4 4 0 0 0-8 0v12.5a5.5 5.5 0 0 0 11 0V6h-1.5z"/></svg>',
 };
@@ -645,7 +646,7 @@ function renderChat() {
     <div id="pin"></div><div id="sban"></div><div class="msgs" id="ms"></div>
     <div id="rbar"></div><div class="comp"><button class="ib" id="att">${ICON.clip}</button>
       <div class="box"><button class="ib emo" id="emb">😊</button><button class="ib emo" id="mag" title="${esc(T("improve"))}">✨</button><textarea id="tx" rows="1" placeholder="${esc(T("typeMsg"))}"></textarea></div>
-      <button class="send" id="sd">${ICON.mic}</button></div>
+      <button class="ib dct" id="dct" title="${esc(T("dictate"))}">${ICON.dict}</button><button class="send" id="sd">${ICON.mic}</button></div>
     <input type="file" id="fimg" accept="image/*" multiple hidden><input type="file" id="fcam" accept="image/*" capture="environment" hidden><input type="file" id="ffile" multiple hidden>`;
   $("#hdr").onclick = e => { if (e.target.closest("select")) return; nav("info"); };
   $("#ffile").onchange = e => { [...e.target.files].forEach(f => f.type.startsWith("image/") ? sendImage(f, false) : sendFile(f)); e.target.value = ""; };
@@ -658,7 +659,8 @@ function renderChat() {
     sd.innerHTML = tx.value.trim() ? ICON.send : ICON.mic;
     if (!self && Date.now() - (st.lastTyping || 0) > 2000) { st.lastTyping = Date.now(); B.sendTyping(c.id); } };
   tx.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && matchMedia("(pointer:fine)").matches) { e.preventDefault(); doSend(); } };
-  sd.onclick = () => { if (tx.value.trim()) return doSend(); if (st.rec) return stopRec(true); startRec(); };
+  sd.onclick = () => { if (DICT.R) return toggleDictation(); if (tx.value.trim()) return doSend(); if (st.rec) return stopRec(true); startRec(); };
+  $("#dct").onclick = toggleDictation;
   $("#att").onclick = attachSheet;
   $("#emb").onclick = () => { const ex = $("#emop"); if (ex) return ex.remove();
     const d = document.createElement("div"); d.className = "emop"; d.id = "emop";
@@ -1506,12 +1508,28 @@ function exportChat() { const c = cur; const lines = [`ChatTranslate — ${chatT
   if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file] }).catch(() => {});
   else { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); } }
 
-// 🎙️ הכתבה לתיבת הטקסט (זיהוי דיבור של הדפדפן)
-function startDictation() { const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return toast(T("noDictation"));
-  const r = new SR(); r.lang = me.lang; r.interimResults = true; r.continuous = false; const tx = $("#tx"); const base = tx.value ? tx.value + " " : "";
-  toast("🎙️ " + T("speakNow"), 3000);
-  r.onresult = e => { let s = ""; for (const x of e.results) s += x[0].transcript; tx.value = base + s; tx.dispatchEvent(new Event("input")); };
-  r.onerror = () => toast(T("micError")); try { r.start(); } catch { toast(T("micError")); } }
+// 🎙️ הכתבה לתיבת הטקסט: מקליטים, והבינה המלאכותית מתמללת את הדיבור לתוך התיבה (בלי לשלוח)
+const DICT = { R: null };
+async function toggleDictation() {
+  const btn = $("#dct");
+  if (DICT.R) { const R = DICT.R; DICT.R = null; clearTimeout(DICT.max); btn?.classList.remove("rec");
+    await new Promise(res => { R.r.onstop = res; R.r.stop(); }); R.s.getTracks().forEach(t => t.stop());
+    if (Date.now() - R.t0 < 700) return toast(T("tooShort"));
+    const blob = new Blob(R.chunks, { type: R.mime }); const tx = $("#tx");
+    if (tx) { tx.disabled = true; tx.dataset.ph = tx.placeholder; tx.placeholder = T("transcribing"); } btn && (btn.disabled = true);
+    try { const r = await B.ai("voice", { ...(await audioForAi(blob)), targets: [], src_hint: me.lang, context: cur?.context, glossary: cur?.glossary });
+      const text = (r.transcript || "").trim(); const t2 = $("#tx");
+      if (!text) toast(T("tooShort"));
+      else if (t2) { t2.value = (t2.value.trim() ? t2.value.trim() + " " : "") + text; }
+    } catch (e) { console.error(e); toast(T("error")); }
+    const t3 = $("#tx"); if (t3) { t3.disabled = false; t3.placeholder = t3.dataset.ph || t3.placeholder; t3.dispatchEvent(new Event("input")); t3.focus(); }
+    const b2 = $("#dct"); if (b2) b2.disabled = false; return; }
+  if (st.rec) return;
+  try { DICT.R = await getRecorder(); DICT.R.t0 = Date.now(); DICT.R.r.start(250); btn?.classList.add("rec"); toast("🎙️ " + T("speakNow"), 2500);
+    DICT.max = setTimeout(() => DICT.R && toggleDictation(), 120000);
+  } catch (e) { console.error(e); DICT.R = null; toast(T("micError")); }
+}
+const startDictation = toggleDictation;
 
 // תחום השיחה — כפתורים מוכנים לחלון ההקשר
 function domainChips() { return (UI.domains || S.en.domains || []).map(d => `<button data-dom="${esc(d)}">${esc(d)}</button>`).join(""); }
