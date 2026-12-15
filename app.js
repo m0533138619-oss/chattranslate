@@ -485,7 +485,7 @@ function renderHome() {
       ${shown.map((c, i) => `<div class="row card" data-c="${c.id}" style="animation-delay:${Math.min(i, 12) * 35}ms">
         <div class="avw">${avHtml(c, "av" + (c.kind === "direct" && st.online.has(others(c)[0]?.user_id) ? " on" : ""))}${c.kind === "direct" && others(c)[0]?.lang && others(c)[0].lang !== me.lang ? `<span class="lbadge">${esc(others(c)[0].lang.slice(0, 2).toUpperCase())}</span>` : ""}</div><div class="grow">
         <div class="t1"><span class="nm">${esc(chatTitle(c))}</span><small>${c.my_pinned ? "📌 " : ""}${c.last ? (fmtDay(c.last.created_at) === T("today") ? fmtTime(c.last.created_at) : fmtDay(c.last.created_at)) : ""}</small></div>
-        <div class="t2"><span class="pv">${esc(previewText(c.last, c)) || `<i>${esc(T("noMsgs"))}</i>`}</span>${c.unread ? `<span class="badge">${c.unread}</span>` : c.kind === "direct" ? `<span class="lang">${esc(langName(others(c)[0]?.lang))}</span>` : ""}</div></div></div>`).join("")}
+        <div class="t2"><span class="pv" dir="auto">${esc(previewText(c.last, c)) || `<i>${esc(T("noMsgs"))}</i>`}</span>${c.unread ? `<span class="badge">${c.unread}</span>` : c.kind === "direct" ? `<span class="lang">${esc(langName(others(c)[0]?.lang))}</span>` : ""}</div></div></div>`).join("")}
       ${!shown.length && !st.showArch && seg === "direct" && list.length && !q ? `<div class="emptybig"><div class="eico">💬</div><h3>${esc(T("noActive"))}</h3><p>${esc(nReq ? T("noActiveReq") : T("noChats"))}</p><button class="btn grad" id="e3">＋ ${esc(T("newChat"))}</button></div>` : ""}
       ${!shown.length && !st.showArch && seg === "group" && !q ? `<div class="emptybig"><h3>👥 ${esc(T("noGroups"))}</h3><button class="btn grad" id="e2">＋ ${esc(T("newGroup"))}</button></div>` : ""}
       ${!list.length && !nArch ? `<div class="emptybig"><div class="bubbles"><span>שלום</span><span>Hello</span><span>สวัสดี</span><span>Привет</span><span>مرحبا</span><span>你好</span></div>
@@ -712,7 +712,7 @@ function bubble(m) {
   let body = "";
   if (m.meta?.deleted) return `<div class="b ${mine ? "me" : "them"} deleted" data-mid="${m.id}" id="m-${m.id}">${who}<div class="main mut">🚫 ${esc(T(mine ? "youDeleted" : "msgDeleted"))}</div><div class="meta">${fmtTime(m.created_at)}</div></div>`;
   if (m.reply_to) { const q = msgs.find(x => x.id === m.reply_to);
-    body += `<div class="quote" data-goto="${m.reply_to}"><b>${esc(q ? (q.sender_id === me.id ? T("you") : nameOf(c.members.find(x => x.user_id === q.sender_id))) : "")}</b><div>${esc(q ? quoteText(q) : T("msgGone"))}</div></div>`; }
+    body += `<div class="quote" dir="auto" data-goto="${m.reply_to}"><b>${esc(q ? (q.sender_id === me.id ? T("you") : nameOf(c.members.find(x => x.user_id === q.sender_id))) : "")}</b><div>${esc(q ? quoteText(q) : T("msgGone"))}</div></div>`; }
   if (m.kind === "file") { const f = m.meta || {};
     if (/\.(mp4|webm|mov|m4v|mkv|ogv)$/i.test(f.name || "")) body += `<video class="mvid" controls preload="metadata" playsinline src="${esc(m.media_url)}"></video><button class="retry" data-vsub="${esc(m.media_url)}" data-vname="${esc(f.name || "")}">🎬 ${esc(T("vsubBtn"))}</button>`;
     body += `<a class="filecard" href="${esc(m.media_url)}" target="_blank" rel="noopener" download="${esc(f.name || "file")}"><span class="fi">${fileIcon(f.name)}</span><span class="grow"><b>${esc(f.name || T("file"))}</b><small>${fmtSize(f.size)}</small></span><span>⬇</span></a>`; }
@@ -723,17 +723,17 @@ function bubble(m) {
   if (m.kind === "location") { const { lat, lng } = m.meta || {};
     body += `<a href="https://www.google.com/maps?q=${lat},${lng}" target="_blank" rel="noopener">📍 ${esc(T("openMap"))}</a><div class="orig" style="border:0">${(+lat).toFixed(5)}, ${(+lng).toFixed(5)}</div>`; }
   if (m.kind === "task") { const d = m.meta?.done;
-    body += `<div class="task"><div class="box ${d ? "on" : ""}" data-task="${m.id}">${d ? "✓" : ""}</div><div class="main">${main == null ? pending : esc(main)}
+    body += `<div class="task"><div class="box ${d ? "on" : ""}" data-task="${m.id}">${d ? "✓" : ""}</div><div class="main" dir="auto">${main == null ? pending : esc(main)}
       <div class="orig" style="border:0;margin:0">${d ? esc(T("doneBy", { name: d })) : esc(T("notDone"))}</div></div></div>`; }
-  else if (m.text) body += `<div class="main">${main == null ? pending : hl(main)}</div>`;
-  if (showOrig && m.text) body += `<div class="orig">${self ? "" : esc(T("original")) + " · "}${hl(m.text)}</div>`;
+  else if (m.text) body += `<div class="main" dir="auto">${main == null ? pending : hl(main)}</div>`;
+  if (showOrig && m.text) body += `<div class="orig" dir="auto">${self ? "" : esc(T("original")) + " · "}${hl(m.text)}</div>`;
   const corr = m.meta?.corr; if (corr && m.text) body += `<div class="corr"><div class="ch">✏️ ${esc(T("correctedBy", { name: corr.by || "" }))}</div><s>${esc(m.text)}</s>${corr.text && corr.text !== m.text ? `<ins>${esc(corr.text)}</ins>` : ""}${corr.note ? `<small>💬 ${esc(corr.note)}</small>` : ""}</div>`;
-  if (st.tl[m.id]) body += `<div class="simple">🗣️ ${esc(st.tl[m.id])}</div>`;
-  if (st.lk[m.id]) body += `<div class="simple">🔗 <b>${esc(st.lk[m.id].title || "")}</b><div style="white-space:pre-wrap">${esc(st.lk[m.id].summary || T("noText"))}</div></div>`;
+  if (st.tl[m.id]) body += `<div class="simple" dir="auto">🗣️ ${esc(st.tl[m.id])}</div>`;
+  if (st.lk[m.id]) body += `<div class="simple" dir="auto">🔗 <b>${esc(st.lk[m.id].title || "")}</b><div style="white-space:pre-wrap">${esc(st.lk[m.id].summary || T("noText"))}</div></div>`;
   const cv = convLine(main || m.text || ""); if (cv) body += `<div class="conv">💱 ${esc(cv)}</div>`;
   if (mine && !self && prefs.back && m.meta?.back) body += `<div class="backtr">↩ ${esc(T("backTr"))}: ${esc(m.meta.back)}</div>`;
-  const ocr = m.meta?.ocr?.[me.lang]; if (ocr) body += `<div class="simple">🔤 ${esc(ocr)}</div>`;
-  if (st.simple[m.id]) body += `<div class="simple">💡 ${esc(st.simple[m.id])}</div>`;
+  const ocr = m.meta?.ocr?.[me.lang]; if (ocr) body += `<div class="simple" dir="auto">🔤 ${esc(ocr)}</div>`;
+  if (st.simple[m.id]) body += `<div class="simple" dir="auto">💡 ${esc(st.simple[m.id])}</div>`;
   if (st.open === m.id) {
     body += `<div class="rxpick">${["👍", "❤️", "😂", "😮", "😢", "🙏"].map(e => `<button data-rx="${e}" data-id="${m.id}">${e}</button>`).join("")}</div>`;
     const a = [["reply", "↩ " + T("reply")], ["fwd", "➡️ " + T("forward")], ["share", "📤 " + T("share")]];
@@ -2059,7 +2059,7 @@ function renderNames() {
 // ===== תשובות מוכנות מתחת להודעה האחרונה =====
 function showReplies(m, box) {
   const r = st.sr?.[m.id];
-  if (r) { if (!r.length) return; box.insertAdjacentHTML("beforeend", `<div class="sreplies">${r.map(x => `<button data-sr="${esc(x)}">${esc(x)}</button>`).join("")}<button class="srx" data-srx="1" title="${esc(T("close"))}">✕</button></div>`);
+  if (r) { if (!r.length) return; box.insertAdjacentHTML("beforeend", `<div class="sreplies">${r.map(x => `<button dir="auto" data-sr="${esc(x)}">${esc(x)}</button>`).join("")}<button class="srx" data-srx="1" title="${esc(T("close"))}">✕</button></div>`);
     box.querySelectorAll("[data-sr]").forEach(b => b.onclick = ev => { ev.stopPropagation(); const t = $("#tx"); if (!t) return; t.value = b.dataset.sr; t.dispatchEvent(new Event("input")); (st.sr ||= {})[m.id] = []; $("#sd")?.click(); });
     box.querySelector("[data-srx]").onclick = ev => { ev.stopPropagation(); st.sr[m.id] = []; renderMsgs(); }; return; }
   const text = msgText(m, cur); if (!text || st.srBusy === m.id) return; st.srBusy = m.id;
