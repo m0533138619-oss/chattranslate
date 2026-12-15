@@ -24,7 +24,7 @@ public class MainActivity extends Activity {
         Button acc = Ui.button(this, "הפעלת התרגום בוואטסאפ", Ui.BRIGHT);
         acc.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         b.addView(acc);
-        b.addView(Ui.text(this, "\nאיך משתמשים:\n1. נכנסים לצ'אט בוואטסאפ.\n2. לוחצים על \"תרגום\" שמתחת לשם איש הקשר ובוחרים שפה.\n3. הודעות שמגיעות מופיעות בעברית מתחתיהן.\n4. כותבים בעברית, לוחצים \"תרגם\", מאשרים ושולחים.\n\nצ'אט עם מספר פולני (48+) שלא שמור באנשי הקשר מתורגם לפולנית אוטומטית."));
+        b.addView(Ui.text(this, "\nאיך משתמשים:\n1. נכנסים לצ'אט בוואטסאפ – בצד המסך מופיע כפתור עגול עם הלוגו.\n2. לוחצים עליו ונפתח תפריט: בוחרים שפה לאיש הקשר, ומשם יש גם את כל הכלים.\n3. הודעות שמגיעות מופיעות בעברית מתחתיהן.\n4. כותבים בעברית, לוחצים על הכפתור ← \"תרגם את מה שכתבתי\", מאשרים ושולחים.\n5. אפשר לגרור את הכפתור לכל מקום במסך.\n\nצ'אט עם מספר פולני (48+) שלא שמור באנשי הקשר מתורגם לפולנית אוטומטית."));
 
         b.addView(Ui.label(this, "קוד רישיון (לא חובה)"));
         EditText lic = new EditText(this); lic.setHint("WT-XXXXXXXX"); lic.setText(Api.prefs(this).getString("license", ""));
