@@ -22,6 +22,7 @@ jobs:
       - name: Pack files
         run: |
           cp whatstranslate/android/app/build/outputs/apk/debug/app-debug.apk WhatsTranslate.apk
+          ls -l WhatsTranslate.apk
           cd whatstranslate/extension && zip -r ../../WhatsTranslate-chrome.zip . && cd -
       - name: Put files on the download page
         run: |

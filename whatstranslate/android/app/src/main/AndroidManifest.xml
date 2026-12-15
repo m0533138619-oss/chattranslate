@@ -27,6 +27,7 @@
         <activity android:name=".CardActivity" android:exported="false" />
         <activity android:name=".CurrencyActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".OfflineActivity" android:exported="false" />
+        <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="ocr" />
         <service
             android:name=".TranslateService"
             android:exported="true"
