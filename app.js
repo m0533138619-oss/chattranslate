@@ -663,7 +663,7 @@ function renderChat() {
     sd.innerHTML = tx.value.trim() ? ICON.send : ICON.mic;
     if (!self && Date.now() - (st.lastTyping || 0) > 2000) { st.lastTyping = Date.now(); B.sendTyping(c.id); } };
   tx.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && matchMedia("(pointer:fine)").matches) { e.preventDefault(); doSend(); } };
-  sd.onclick = () => { if (DICT.R) return toggleDictation(); if (tx.value.trim()) return doSend(); if (st.rec) return stopRec(true); startRec(); };
+  sd.onclick = () => { if (DICT.R || DICT.sr) return toggleDictation(); if (tx.value.trim()) return doSend(); if (st.rec) return stopRec(true); startRec(); };
   $("#dct").onclick = toggleDictation;
   $("#att").onclick = attachSheet;
   $("#emb").onclick = () => { const ex = $("#emop"); if (ex) return ex.remove();
@@ -1533,26 +1533,47 @@ function exportChat() { const c = cur; const lines = [`ChatTranslate — ${chatT
   if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file] }).catch(() => {});
   else { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); } }
 
-// 🎙️ הכתבה לתיבת הטקסט: מקליטים, והבינה המלאכותית מתמללת את הדיבור לתוך התיבה (בלי לשלוח)
-const DICT = { R: null };
+// 🎙️ מתמלל: הדיבור נכתב בתיבה תוך כדי דיבור, נעול על השפה של המשתמש בלבד.
+// עדיפות לזיהוי הדיבור של המכשיר (מהיר, מילה אחרי מילה). אם אין, מקליטים ושולחים לתמלול עם הוראה לשפה אחת בלבד.
+const DICT = { R: null, sr: null };
+const srLang = l => ({ he: "he-IL", en: "en-US", ar: "ar-IL", ru: "ru-RU", yi: "he-IL", th: "th-TH", zh: "zh-CN", es: "es-ES", fr: "fr-FR", de: "de-DE", it: "it-IT", pt: "pt-BR", uk: "uk-UA", am: "am-ET", tr: "tr-TR", fa: "fa-IR", hi: "hi-IN", ja: "ja-JP", ko: "ko-KR" })[l] || l;
+const onlyLang = l => `The speaker speaks ONLY ${langName(l)} (${l}). Transcribe exactly what was said, word for word, in ${langName(l)} only, in its normal script. Never translate, never output any other language, even if a word sounds similar to another language.`;
+function dictStop(btn) { DICT.sr = null; btn?.classList.remove("rec"); const t = $("#tx"); if (t) { t.dispatchEvent(new Event("input")); t.focus(); } }
 async function toggleDictation() {
   const btn = $("#dct");
-  if (DICT.R) { const R = DICT.R; DICT.R = null; clearTimeout(DICT.max); btn?.classList.remove("rec");
-    await new Promise(res => { R.r.onstop = res; R.r.stop(); }); R.s.getTracks().forEach(t => t.stop());
-    if (Date.now() - R.t0 < 700) return toast(T("tooShort"));
-    const blob = new Blob(R.chunks, { type: R.mime }); const tx = $("#tx");
-    if (tx) { tx.disabled = true; tx.dataset.ph = tx.placeholder; tx.placeholder = T("transcribing"); } btn && (btn.disabled = true);
-    try { const r = await B.ai("voice", { ...(await audioForAi(blob)), targets: [], src_hint: me.lang, context: cur?.context, glossary: cur?.glossary });
-      const text = (r.transcript || "").trim(); const t2 = $("#tx");
-      if (!text) toast(T("tooShort"));
-      else if (t2) { t2.value = (t2.value.trim() ? t2.value.trim() + " " : "") + text; }
-    } catch (e) { console.error(e); toast(T("error")); }
-    const t3 = $("#tx"); if (t3) { t3.disabled = false; t3.placeholder = t3.dataset.ph || t3.placeholder; t3.dispatchEvent(new Event("input")); t3.focus(); }
-    const b2 = $("#dct"); if (b2) b2.disabled = false; return; }
+  if (DICT.sr) { const r = DICT.sr; DICT.sr = null; try { r.stop(); } catch {} return; }
+  if (DICT.R) return dictServerStop(btn);
   if (st.rec) return;
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (SR && !ls.get("dictServer", false)) {
+    const r = new SR(); r.lang = srLang(me.lang); r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+    const tx = $("#tx"); const base = tx && tx.value.trim() ? tx.value.trim() + " " : ""; let got = false;
+    r.onresult = e => { let s = ""; for (const x of e.results) s += x[0].transcript; got = true; const t = $("#tx"); if (t) { t.value = base + s; t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 120) + "px"; } };
+    r.onerror = e => { if (e.error === "no-speech" || e.error === "aborted") return;
+      // הזיהוי של המכשיר לא זמין (למשל חסום ברשת) — עוברים לתמלול בשרת
+      if (!got && ["network", "service-not-allowed", "language-not-supported"].includes(e.error)) { ls.set("dictServer", true); DICT.sr = null; btn?.classList.remove("rec"); return dictServerStart(btn); }
+      if (e.error === "not-allowed") toast(T("micError")); };
+    r.onend = () => { if (DICT.sr === r) { try { r.start(); return; } catch {} } dictStop(btn); };
+    try { r.start(); DICT.sr = r; btn?.classList.add("rec"); toast("🎙️ " + T("speakNow"), 1800); return; } catch { DICT.sr = null; }
+  }
+  dictServerStart(btn);
+}
+async function dictServerStart(btn) {
   try { DICT.R = await getRecorder(); DICT.R.t0 = Date.now(); DICT.R.r.start(250); btn?.classList.add("rec"); toast("🎙️ " + T("speakNow"), 2500);
-    DICT.max = setTimeout(() => DICT.R && toggleDictation(), 120000);
+    DICT.max = setTimeout(() => DICT.R && dictServerStop($("#dct")), 120000);
   } catch (e) { console.error(e); DICT.R = null; toast(T("micError")); }
+}
+async function dictServerStop(btn) {
+  const R = DICT.R; DICT.R = null; clearTimeout(DICT.max); btn?.classList.remove("rec");
+  await new Promise(res => { R.r.onstop = res; R.r.stop(); }); R.s.getTracks().forEach(t => t.stop());
+  if (Date.now() - R.t0 < 700) return toast(T("tooShort"));
+  const blob = new Blob(R.chunks, { type: R.mime }); const tx = $("#tx");
+  if (tx) { tx.disabled = true; tx.dataset.ph = tx.placeholder; tx.placeholder = T("transcribing"); } btn && (btn.disabled = true);
+  try { const r = await B.ai("voice", { ...(await audioForAi(blob)), targets: [], src_hint: me.lang, lang: me.lang, force_lang: me.lang, context: onlyLang(me.lang) + (cur?.context ? " Topic: " + cur.context : ""), glossary: cur?.glossary });
+    const text = (r.transcript || "").trim(); const t2 = $("#tx");
+    if (!text) toast(T("tooShort")); else if (t2) t2.value = (t2.value.trim() ? t2.value.trim() + " " : "") + text;
+  } catch (e) { console.error(e); toast(T("error")); }
+  const t3 = $("#tx"); if (t3) { t3.disabled = false; t3.placeholder = t3.dataset.ph || t3.placeholder; } const b2 = $("#dct"); if (b2) b2.disabled = false; dictStop(b2);
 }
 const startDictation = toggleDictation;
 

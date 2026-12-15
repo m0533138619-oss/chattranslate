@@ -113,7 +113,7 @@ S.en = {
   helpHtml:`<h3>New in update 15</h3><ul>
 <li><b>✏️ Edit and 🗑️ delete for everyone</b> — tap a message you sent → "⋯ More": "Edit message" fixes it and the other side gets the corrected translation, marked "edited". "Delete for everyone" removes it for the other side too.</li>
 <li><b>📦 Archive</b> — long-press a chat in the list → "Move to archive". The chat leaves the list without being deleted. "Archive" at the top of the list shows them and lets you bring them back. The archive is kept on each device separately.</li>
-<li><b>📝 Dictation</b> — a new button next to the record button. Tap, speak, and tap again: your words are written as text in the box. You can fix them and only then send. Unlike a voice message, this sends text, not a recording.</li></ul>
+<li><b>📝 Dictation</b> — a new button next to the record button. Tap and speak: your words appear in the box as you talk, and another tap stops. It listens only to your language (the one you chose in the app), so it does not mix up languages. You can fix them and only then send. Unlike a voice message, this sends text, not a recording.</li></ul>
 <h3>New in update 14</h3><ul>
 <li><b>🎥 Video calls with subtitles</b> — in a private chat tap 🎥. You see each other, and the translated subtitles run on the screen. 📷 turns the camera off, 🔄 switches to the back camera.</li>
 <li><b>💡 Suggested replies</b> — under the last message you received, 3 short answers in your language. Tap one and it is sent, translated. You can turn this off in Settings.</li>
@@ -266,7 +266,7 @@ S.he = {
   helpHtml:`<h3>חדש בעדכון 15</h3><ul>
 <li><b>✏️ עריכה ו-🗑️ מחיקה אצל כולם</b> — לוחצים על הודעה ששלחת ← "⋯ עוד": "עריכת ההודעה" מתקנת אותה, והצד השני מקבל את התרגום המתוקן עם סימון "נערך". "מחיקה אצל כולם" מוחקת אותה גם אצל הצד השני.</li>
 <li><b>📦 ארכיון</b> — לחיצה ארוכה על שיחה ברשימה ← "העברה לארכיון". השיחה נעלמת מהרשימה בלי להימחק. למעלה ברשימה מופיע "ארכיון" כדי לראות אותן ולהחזיר. הארכיון נשמר בכל מכשיר בנפרד.</li>
-<li><b>📝 מתמלל</b> — ליד כפתור ההקלטה יש כפתור חדש. לוחצים, מדברים, ולוחצים שוב: הדיבור נכתב כטקסט בתיבה. אפשר לתקן אותו ורק אז לשלוח. שונה מהודעה קולית: כאן נשלח טקסט ולא הקלטה.</li></ul>
+<li><b>📝 מתמלל</b> — ליד כפתור ההקלטה יש כפתור חדש. לוחצים ומדברים: המילים נכתבות בתיבה תוך כדי דיבור, ולחיצה נוספת עוצרת. המתמלל מקשיב רק לשפה שלך (השפה שבחרת באפליקציה), כדי שלא יתבלבל עם שפה אחרת. אפשר לתקן אותו ורק אז לשלוח. שונה מהודעה קולית: כאן נשלח טקסט ולא הקלטה.</li></ul>
 <h3>חדש בעדכון 14</h3><ul>
 <li><b>🎥 שיחות וידאו עם כתוביות</b> — בשיחה פרטית לוחצים על 🎥. רואים אחד את השני, והכתוביות המתורגמות רצות על המסך. 📷 מכבה את המצלמה, 🔄 מחליף למצלמה האחורית.</li>
 <li><b>💡 תשובות מוכנות</b> — מתחת להודעה האחרונה שקיבלת מופיעות 3 תשובות קצרות בשפה שלך. לוחצים, והתשובה נשלחת מתורגמת. אפשר לכבות בהגדרות.</li>
