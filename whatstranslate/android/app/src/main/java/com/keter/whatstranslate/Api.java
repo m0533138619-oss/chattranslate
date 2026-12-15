@@ -64,7 +64,7 @@ public class Api {
                 String key = prefs(c).getString("groqKey", "");
                 if (!key.isEmpty()) { try { t = groq(key, text, target, context); } catch (Exception ignored) {} }
                 if (t != null) { /* תורגם ב-AI */ }
-                else if (server.contains("SUBDOMAIN")) t = google(text, source, target);
+                else if (server.contains("SUBDOMAIN")) t = freeChain(text, source, target);
                 else {
                     JSONObject r = post(server + "/translate", new JSONObject().put("license", license).put("text", text).put("target", target));
                     if (!r.has("text")) { String e = r.optString("error", "שגיאה"); main.post(() -> cb.done(null, e)); return; }
@@ -73,10 +73,14 @@ public class Api {
                 put(text, target, t);
                 String fin = t; main.post(() -> cb.done(fin, null));
             } catch (Exception e) {
-                // אין אינטרנט – תרגום במכשיר
+                lastError = String.valueOf(e.getMessage());
+                boolean online = isOnline(app);
+                // נכשל באינטרנט – ננסה תרגום במכשיר
                 main.post(() -> Offline.translate(app, text, source, target, (t, err) -> {
-                    if (t != null) put(text, target, t);
-                    cb.done(t, t != null ? null : "אין אינטרנט. כדי לתרגם בלי אינטרנט, הורד את השפה במסך \"תרגום בלי אינטרנט\"");
+                    if (t != null) { put(text, target, t); cb.done(t, null); return; }
+                    cb.done(null, online
+                        ? "התרגום נכשל (" + lastError + "). נסה שוב, או לחץ \"בדיקת חיבור\" במסך הראשי של האפליקציה"
+                        : "אין אינטרנט בטלפון. כדי לתרגם בלי אינטרנט, הורד את השפה במסך \"תרגום בלי אינטרנט\"");
                 }));
             }
         });
@@ -103,10 +107,75 @@ public class Api {
         h.setRequestProperty("Authorization", "Bearer " + key);
         h.setRequestProperty("Content-Type", "application/json");
         try (OutputStream o = h.getOutputStream()) { o.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
-        if (h.getResponseCode() >= 400) throw new Exception("groq " + h.getResponseCode());
+        int rc = h.getResponseCode();
+        if (rc == 401) throw new Exception("המפתח לא נכון");
+        if (rc == 429) throw new Exception("הגעת למגבלה היומית של Groq");
+        if (rc >= 400) throw new Exception("קוד שגיאה " + rc);
         String out = new JSONObject(read(h.getInputStream())).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content").trim();
         if (out.isEmpty()) throw new Exception("empty");
         return out;
+    }
+
+    public static volatile String lastError = "";
+
+    /** כמה שירותי תרגום חינמיים, אחד אחרי השני */
+    static String freeChain(String text, String source, String target) throws Exception {
+        StringBuilder errs = new StringBuilder();
+        try { return google(text, source, target); } catch (Exception e) { errs.append("גוגל: ").append(e.getMessage()).append("; "); }
+        try { return google2(text, source, target); } catch (Exception e) { errs.append("גוגל 2: ").append(e.getMessage()).append("; "); }
+        try { return myMemory(text, source, target); } catch (Exception e) { errs.append("MyMemory: ").append(e.getMessage()); }
+        throw new Exception(errs.toString());
+    }
+
+    /** שירות גיבוי של גוגל */
+    private static String google2(String text, String source, String target) throws Exception {
+        String u = "https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=" + URLEncoder.encode(source, "UTF-8")
+                + "&tl=" + URLEncoder.encode(target, "UTF-8") + "&q=" + URLEncoder.encode(text, "UTF-8");
+        String r = get(u).trim();
+        Object j = new org.json.JSONTokener(r).nextValue();
+        if (j instanceof JSONArray) {
+            Object first = ((JSONArray) j).get(0);
+            if (first instanceof JSONArray) return ((JSONArray) first).getString(0);
+            return String.valueOf(first);
+        }
+        JSONObject o = (JSONObject) j;
+        JSONArray sent = o.getJSONArray("sentences"); StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < sent.length(); i++) sb.append(sent.getJSONObject(i).optString("trans", ""));
+        return sb.toString();
+    }
+
+    /** MyMemory – שירות תרגום חינמי בלי חשבון */
+    private static String myMemory(String text, String source, String target) throws Exception {
+        String src = source.equals("auto") ? (isHebrew(text) ? "he" : "en") : source;
+        String u = "https://api.mymemory.translated.net/get?q=" + URLEncoder.encode(text, "UTF-8") + "&langpair="
+                + URLEncoder.encode(src + "|" + target, "UTF-8");
+        String t = new JSONObject(get(u)).getJSONObject("responseData").getString("translatedText");
+        if (t.isEmpty() || t.toUpperCase().contains("MYMEMORY WARNING")) throw new Exception("מגבלה יומית");
+        return t;
+    }
+
+    public static boolean isOnline(Context c) {
+        try {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
+            android.net.NetworkCapabilities nc = cm.getNetworkCapabilities(cm.getActiveNetwork());
+            return nc != null && nc.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET);
+        } catch (Exception e) { return true; }
+    }
+
+    /** בדיקת חיבור – בודק כל שירות ומחזיר דוח בעברית */
+    public static void diagnose(Context c, Cb cb) {
+        Context app = c.getApplicationContext();
+        pool.execute(() -> {
+            StringBuilder sb = new StringBuilder();
+            sb.append(isOnline(app) ? "✓ יש אינטרנט בטלפון\n" : "✗ אין אינטרנט בטלפון\n");
+            try { sb.append("✓ גוגל: ").append(google("שלום", "he", "en")).append("\n"); } catch (Exception e) { sb.append("✗ גוגל: ").append(e.getMessage()).append("\n"); }
+            try { sb.append("✓ גוגל 2: ").append(google2("שלום", "he", "en")).append("\n"); } catch (Exception e) { sb.append("✗ גוגל 2: ").append(e.getMessage()).append("\n"); }
+            try { sb.append("✓ MyMemory: ").append(myMemory("שלום", "he", "en")).append("\n"); } catch (Exception e) { sb.append("✗ MyMemory: ").append(e.getMessage()).append("\n"); }
+            String key = prefs(app).getString("groqKey", "");
+            if (key.isEmpty()) sb.append("– תרגום חכם (Groq): לא הוכנס מפתח\n");
+            else try { sb.append("✓ תרגום חכם (Groq): ").append(groq(key, "שלום", "en", null)).append("\n"); } catch (Exception e) { sb.append("✗ תרגום חכם (Groq): ").append(e.getMessage()).append(" – בדוק את המפתח\n"); }
+            String r = sb.toString(); main.post(() -> cb.done(r, null));
+        });
     }
 
     private static String google(String text, String source, String target) throws Exception {
@@ -130,9 +199,18 @@ public class Api {
         });
     }
 
+    static final String UA = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36";
+
     static String get(String url) throws Exception {
         HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
         h.setConnectTimeout(8000); h.setReadTimeout(15000);
+        h.setRequestProperty("User-Agent", UA);
+        int code;
+        try { code = h.getResponseCode(); }
+        catch (java.net.UnknownHostException e) { throw new Exception("השרת לא נמצא – אין אינטרנט או חסימה"); }
+        catch (java.net.SocketTimeoutException e) { throw new Exception("החיבור איטי מדי"); }
+        catch (javax.net.ssl.SSLException e) { throw new Exception("חסימת אבטחה ברשת (סינון?)"); }
+        if (code >= 400) throw new Exception("קוד שגיאה " + code);
         return read(h.getInputStream());
     }
 

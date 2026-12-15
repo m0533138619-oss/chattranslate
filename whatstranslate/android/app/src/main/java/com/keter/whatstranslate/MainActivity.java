@@ -27,6 +27,13 @@ public class MainActivity extends Activity {
         b.addView(acc);
         b.addView(Ui.text(this, "\nאיך משתמשים:\n1. נכנסים לצ'אט בוואטסאפ – בצד המסך מופיע כפתור עגול עם הלוגו.\n2. לוחצים עליו ונפתח תפריט: בוחרים שפה לאיש הקשר, ומשם יש גם את כל הכלים.\n3. הודעות שמגיעות מופיעות בעברית מתחתיהן.\n4. כותבים בעברית, לוחצים על הכפתור ← \"תרגם את מה שכתבתי\", מאשרים ושולחים.\n5. אפשר לגרור את הכפתור לכל מקום במסך.\n\nצ'אט עם מספר פולני (48+) שלא שמור באנשי הקשר מתורגם לפולנית אוטומטית."));
 
+        b.addView(Ui.label(this, "בדיקת חיבור"));
+        b.addView(Ui.text(this, "אם התרגום לא עובד – לוחצים כאן, ורואים איזה שירות עובד ואיזה לא."));
+        TextView diag = Ui.result(this); diag.setTextSize(15); diag.setText("");
+        Button dg = Ui.button(this, "בדיקת חיבור", Ui.BRIGHT);
+        dg.setOnClickListener(v -> { diag.setText("בודק…"); Api.diagnose(this, (r, e) -> diag.setText(r)); });
+        b.addView(dg); b.addView(diag);
+
         b.addView(Ui.label(this, "תרגום חכם (AI)"));
         b.addView(Ui.text(this, "עם מפתח Groq חינמי, התרגום נעשה במודל AI שמבין את ההקשר של השיחה – יותר טבעי ומדויק. אותו מפתח משמש גם לתרגום הודעות קוליות.\nפותחים חשבון חינמי ב-console.groq.com/keys, לוחצים Create API Key ומדביקים כאן. בלי מפתח – התרגום הרגיל ממשיך לעבוד."));
         android.widget.EditText gk = new android.widget.EditText(this);

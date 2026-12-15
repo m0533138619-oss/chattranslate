@@ -12,6 +12,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Check translation services
+        continue-on-error: true
+        run: |
+          UA="Mozilla/5.0 (Linux; Android 13) Chrome/120.0 Mobile Safari/537.36"
+          echo "GOOGLE:"; curl -s -A "$UA" "https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&sl=he&tl=en&q=%D7%A9%D7%9C%D7%95%D7%9D" | head -c 200; echo
+          echo "GOOGLE2:"; curl -s -A "$UA" "https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=he&tl=en&q=%D7%A9%D7%9C%D7%95%D7%9D" | head -c 200; echo
+          echo "MYMEMORY:"; curl -s -A "$UA" "https://api.mymemory.translated.net/get?q=%D7%A9%D7%9C%D7%95%D7%9D&langpair=he%7Cen" | head -c 200; echo
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
