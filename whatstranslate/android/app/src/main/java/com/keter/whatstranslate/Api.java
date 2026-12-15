@@ -4,29 +4,30 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
+import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.*;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** תקשורת עם השרת + שמירת הגדרות */
+/** תרגום (באינטרנט, ובלי אינטרנט כשהשפה הורדה) + שמירת הגדרות */
 public class Api {
     public static final String DEFAULT_SERVER = "https://whatstranslate.SUBDOMAIN.workers.dev";
     public static final String[][] LANGS = {
-        {"off","ללא תרגום"},{"en","אנגלית"},{"ar","ערבית"},{"ru","רוסית"},{"fr","צרפתית"},{"es","ספרדית"},
-        {"de","גרמנית"},{"it","איטלקית"},{"pt","פורטוגזית"},{"yi","יידיש"},{"th","תאילנדית"},{"zh","סינית"},
-        {"hi","הינדית"},{"uk","אוקראינית"},{"am","אמהרית"},{"tr","טורקית"},{"ro","רומנית"},{"pl","פולנית"},
-        {"tl","פיליפינית"},{"ja","יפנית"}};
+        {"off","ללא תרגום"},{"pl","פולנית"},{"en","אנגלית"},{"ru","רוסית"},{"uk","אוקראינית"},{"fr","צרפתית"},{"de","גרמנית"},
+        {"es","ספרדית"},{"it","איטלקית"},{"pt","פורטוגזית"},{"ar","ערבית"},{"yi","יידיש"},{"th","תאילנדית"},{"zh","סינית"},
+        {"hi","הינדית"},{"am","אמהרית"},{"tr","טורקית"},{"ro","רומנית"},{"hu","הונגרית"},{"cs","צ'כית"},{"tl","פיליפינית"},{"ja","יפנית"}};
 
     public interface Cb { void done(String text, String error); }
 
-    private static final ExecutorService pool = Executors.newFixedThreadPool(3);
-    private static final Handler main = new Handler(Looper.getMainLooper());
+    static final ExecutorService pool = Executors.newFixedThreadPool(3);
+    static final Handler main = new Handler(Looper.getMainLooper());
     private static final Map<String,String> cache = new LinkedHashMap<String,String>(200, .75f, true) {
         protected boolean removeEldestEntry(Map.Entry<String,String> e) { return size() > 400; }
     };
@@ -34,49 +35,52 @@ public class Api {
     public static SharedPreferences prefs(Context c) { return c.getSharedPreferences("wt", Context.MODE_PRIVATE); }
     public static String langFor(Context c, String contact) { return prefs(c).getString("lang:" + contact, "off"); }
     public static void setLang(Context c, String contact, String code) { prefs(c).edit().putString("lang:" + contact, code).apply(); }
+    /** שפת היעד של הכלים (פנים אל פנים, צילום, כרטיס) – ברירת מחדל פולנית */
+    public static String toolLang(Context c) { return prefs(c).getString("toolLang", "pl"); }
+    public static void setToolLang(Context c, String l) { prefs(c).edit().putString("toolLang", l).apply(); }
     public static String langName(String code) { for (String[] l : LANGS) if (l[0].equals(code)) return l[1]; return code; }
 
     public static String cached(String text, String target) { synchronized (cache) { return cache.get(target + "|" + text); } }
+    private static void put(String text, String target, String t) { synchronized (cache) { cache.put(target + "|" + text, t); } }
 
-    public static void translate(Context c, String text, String target, Cb cb) {
+    /** ללא שפת מקור ידועה */
+    public static void translate(Context c, String text, String target, Cb cb) { translate(c, text, "auto", target, cb); }
+
+    /** source = שפת המקור אם ידועה ("auto" אם לא). בלי אינטרנט – עובר לתרגום במכשיר */
+    public static void translate(Context c, String text, String source, String target, Cb cb) {
         String hit = cached(text, target);
         if (hit != null) { cb.done(hit, null); return; }
+        Context app = c.getApplicationContext();
         String server = prefs(c).getString("server", DEFAULT_SERVER);
         String license = prefs(c).getString("license", "");
-        if (server.contains("SUBDOMAIN")) { freeTranslate(text, target, cb); return; }
         pool.execute(() -> {
             try {
-                JSONObject body = new JSONObject().put("license", license).put("text", text).put("target", target);
-                JSONObject r = post(server + "/translate", body);
-                if (r.has("text")) {
-                    String t = r.getString("text");
-                    synchronized (cache) { cache.put(target + "|" + text, t); }
-                    main.post(() -> cb.done(t, null));
-                } else { String e = r.optString("error", "שגיאה"); main.post(() -> cb.done(null, e)); }
-            } catch (Exception e) { main.post(() -> cb.done(null, "אין חיבור לשרת")); }
+                String t;
+                if (server.contains("SUBDOMAIN")) t = google(text, source, target);
+                else {
+                    JSONObject r = post(server + "/translate", new JSONObject().put("license", license).put("text", text).put("target", target));
+                    if (!r.has("text")) { String e = r.optString("error", "שגיאה"); main.post(() -> cb.done(null, e)); return; }
+                    t = r.getString("text");
+                }
+                put(text, target, t);
+                String fin = t; main.post(() -> cb.done(fin, null));
+            } catch (Exception e) {
+                // אין אינטרנט – תרגום במכשיר
+                main.post(() -> Offline.translate(app, text, source, target, (t, err) -> {
+                    if (t != null) put(text, target, t);
+                    cb.done(t, t != null ? null : "אין אינטרנט. כדי לתרגם בלי אינטרנט, הורד את השפה במסך \"תרגום בלי אינטרנט\"");
+                }));
+            }
         });
     }
 
-    /** תרגום חינמי בלי חשבון (גוגל) – פועל כל עוד לא הוגדר שרת משלך */
-    private static void freeTranslate(String text, String target, Cb cb) {
-        pool.execute(() -> {
-            try {
-                String u = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&dt=t&tl="
-                        + java.net.URLEncoder.encode(target, "UTF-8") + "&q=" + java.net.URLEncoder.encode(text, "UTF-8");
-                HttpURLConnection h = (HttpURLConnection) new URL(u).openConnection();
-                h.setConnectTimeout(10000); h.setReadTimeout(20000);
-                StringBuilder sb = new StringBuilder();
-                try (BufferedReader br = new BufferedReader(new InputStreamReader(h.getInputStream(), StandardCharsets.UTF_8))) {
-                    String line; while ((line = br.readLine()) != null) sb.append(line);
-                }
-                org.json.JSONArray parts = new org.json.JSONArray(sb.toString()).getJSONArray(0);
-                StringBuilder out = new StringBuilder();
-                for (int i = 0; i < parts.length(); i++) out.append(parts.getJSONArray(i).optString(0, ""));
-                String t = out.toString();
-                synchronized (cache) { cache.put(target + "|" + text, t); }
-                main.post(() -> cb.done(t, null));
-            } catch (Exception e) { main.post(() -> cb.done(null, "התרגום נכשל")); }
-        });
+    private static String google(String text, String source, String target) throws Exception {
+        String u = "https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&sl=" + URLEncoder.encode(source, "UTF-8")
+                + "&tl=" + URLEncoder.encode(target, "UTF-8") + "&q=" + URLEncoder.encode(text, "UTF-8");
+        JSONArray parts = new JSONArray(get(u)).getJSONArray(0);
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < parts.length(); i++) out.append(parts.getJSONArray(i).optString(0, ""));
+        return out.toString();
     }
 
     public static void check(Context c, String license, Cb cb) {
@@ -91,18 +95,27 @@ public class Api {
         });
     }
 
+    static String get(String url) throws Exception {
+        HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+        h.setConnectTimeout(8000); h.setReadTimeout(15000);
+        return read(h.getInputStream());
+    }
+
     private static JSONObject post(String url, JSONObject body) throws Exception {
         HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
         h.setRequestMethod("POST"); h.setDoOutput(true);
         h.setConnectTimeout(10000); h.setReadTimeout(20000);
         h.setRequestProperty("Content-Type", "application/json");
         try (OutputStream o = h.getOutputStream()) { o.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
-        InputStream in = h.getResponseCode() < 400 ? h.getInputStream() : h.getErrorStream();
+        return new JSONObject(read(h.getResponseCode() < 400 ? h.getInputStream() : h.getErrorStream()));
+    }
+
+    private static String read(InputStream in) throws IOException {
         StringBuilder sb = new StringBuilder();
         try (BufferedReader br = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
-            String line; while ((line = br.readLine()) != null) sb.append(line);
+            String line; while ((line = br.readLine()) != null) sb.append(line).append('\n');
         }
-        return new JSONObject(sb.toString());
+        return sb.toString().trim();
     }
 
     /** יש בטקסט אותיות עבריות? */

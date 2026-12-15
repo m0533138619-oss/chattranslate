@@ -68,6 +68,9 @@ public class TranslateService extends AccessibilityService {
         inChat = true;
         contact = String.valueOf(name.getText());
         String lang = Api.langFor(this, contact);
+        // מספר פולני שלא שמור באנשי הקשר – פולנית אוטומטית
+        if (lang.equals("off") && contact.replace(" ", "").startsWith("+48")) { lang = "pl"; Api.setLang(this, contact, "pl"); }
+        final String srcLang = lang;
 
         // כפתור השפה – מעל שם איש הקשר
         Rect r = new Rect(); name.getBoundsInScreen(r);
@@ -90,7 +93,7 @@ public class TranslateService extends AccessibilityService {
             if (mr.height() <= 0) continue;
             String hit = Api.cached(text, MY_LANG);
             if (hit != null) addLabel(hit, mr);
-            else Api.translate(this, text, MY_LANG, (t, err) -> { if (t != null) { h.removeCallbacks(refresh); h.postDelayed(refresh, 50); } });
+            else Api.translate(this, text, srcLang, MY_LANG, (t, err) -> { if (t != null) { h.removeCallbacks(refresh); h.postDelayed(refresh, 50); } });
         }
     }
 
@@ -136,7 +139,7 @@ public class TranslateService extends AccessibilityService {
         if (cs == null || cs.toString().trim().isEmpty()) { toast("כתוב קודם הודעה"); return; }
         AccessibilityNodeInfo target = entryNode;
         trBtn.setText("מתרגם…");
-        Api.translate(this, cs.toString().trim(), lang, (t, err) -> {
+        Api.translate(this, cs.toString().trim(), "he", lang, (t, err) -> {
             trBtn.setText("תרגם");
             if (t == null) { toast(err); return; }
             showPreview(t, () -> {
