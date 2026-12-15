@@ -127,6 +127,26 @@ public class Api {
         throw new Exception(errs.toString());
     }
 
+    public interface DetectCb { void done(String text, String lang); }
+
+    /** מתרגם לעברית ומזהה באיזו שפה ההודעה נכתבה */
+    public static void detectAndTranslate(Context c, String text, DetectCb cb) {
+        pool.execute(() -> {
+            try {
+                String u = "https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=auto&tl=he&q=" + URLEncoder.encode(text, "UTF-8");
+                JSONArray a = new JSONArray(get(u));
+                Object f = a.get(0);
+                String t, l = null;
+                if (f instanceof JSONArray) { t = ((JSONArray) f).getString(0); l = ((JSONArray) f).optString(1, null); }
+                else t = String.valueOf(f);
+                put(text, "he", t);
+                String fl = l; main.post(() -> cb.done(t, fl));
+            } catch (Exception e) {
+                translate(c, text, "auto", "he", (t, err) -> cb.done(t, null));
+            }
+        });
+    }
+
     /** שירות גיבוי של גוגל */
     private static String google2(String text, String source, String target) throws Exception {
         String u = "https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=" + URLEncoder.encode(source, "UTF-8")

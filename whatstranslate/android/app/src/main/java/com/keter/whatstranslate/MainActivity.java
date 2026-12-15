@@ -12,20 +12,20 @@ public class MainActivity extends Activity {
         super.onCreate(s);
         LinearLayout b = Ui.page(this, "WhatsTranslate", "תרגום בוואטסאפ ובכל מקום – גם בחו\"ל");
 
-        b.addView(Ui.label(this, "כלים לטיול"));
+        b.addView(Ui.label(this, "תרגום בתוך הוואטסאפ"));
+        b.addView(Ui.text(this, "מפעילים פעם אחת: לוחצים על הכפתור, בוחרים ברשימה \"WhatsTranslate\" ומדליקים."));
+        Button acc = Ui.button(this, "הפעלת התרגום בוואטסאפ", Ui.BRIGHT);
+        acc.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        b.addView(acc);
+        b.addView(Ui.text(this, "\nאיך משתמשים – הכול בתוך הוואטסאפ:\n1. הודעה שמגיעה בשפה אחרת – התרגום לעברית מופיע מתחתיה לבד. האפליקציה קולטת לבד באיזו שפה איש הקשר כותב.\n2. כדי לענות: כותבים בעברית, לוחצים על הכפתור הירוק הקטן \"תרגם\" שמעל שדה הכתיבה – הטקסט מתחלף לשפה שלו – ושולחים כרגיל.\n3. כדי לבחור שפה בעצמך: לחיצה ארוכה על \"תרגם\"."));
+
+        b.addView(Ui.label(this, "כלים נוספים לטיול (לא חובה)"));
         open(b, "🎙  הודעות קוליות – לשלוח ולקבל", VoiceActivity.class, Ui.GREEN);
         open(b, "🗣  פנים אל פנים – מדברים ושומעים", FaceActivity.class, Ui.GREEN);
         open(b, "📷  צילום ותרגום – שלט, תפריט, פתק", PhotoActivity.class, Ui.GREEN);
         open(b, "📍  כרטיס כתובת לנהג", CardActivity.class, Ui.GREEN);
         open(b, "💱  ממיר מטבעות", CurrencyActivity.class, Ui.GREEN);
         open(b, "📶  תרגום בלי אינטרנט", OfflineActivity.class, Ui.GREEN);
-
-        b.addView(Ui.label(this, "תרגום בתוך הוואטסאפ"));
-        b.addView(Ui.text(this, "מפעילים פעם אחת: לוחצים על הכפתור, בוחרים ברשימה \"WhatsTranslate\" ומדליקים."));
-        Button acc = Ui.button(this, "הפעלת התרגום בוואטסאפ", Ui.BRIGHT);
-        acc.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
-        b.addView(acc);
-        b.addView(Ui.text(this, "\nאיך משתמשים:\n1. נכנסים לצ'אט בוואטסאפ – בצד המסך מופיע כפתור עגול עם הלוגו.\n2. לוחצים עליו ונפתח תפריט: בוחרים שפה לאיש הקשר, ומשם יש גם את כל הכלים.\n3. הודעות שמגיעות מופיעות בעברית מתחתיהן.\n4. כותבים בעברית, לוחצים על הכפתור ← \"תרגם את מה שכתבתי\", מאשרים ושולחים.\n5. אפשר לגרור את הכפתור לכל מקום במסך.\n\nצ'אט עם מספר פולני (48+) שלא שמור באנשי הקשר מתורגם לפולנית אוטומטית."));
 
         b.addView(Ui.label(this, "בדיקת חיבור"));
         b.addView(Ui.text(this, "אם התרגום לא עובד – לוחצים כאן, ורואים איזה שירות עובד ואיזה לא."));
