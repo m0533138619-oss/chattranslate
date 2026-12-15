@@ -328,7 +328,7 @@ function msgText(m, c, lang = me.lang) {
   if (m.src_lang === lang) return m.text;
   return m.translations?.[lang] ?? null;
 }
-const previewText = (m, c) => { if (!m) return ""; if (m.meta?.call) return callLabel(m); const ic = { voice: "🎤 ", image: "📷 ", location: "📍 ", task: "✅ " }[m.kind] || "";
+const previewText = (m, c) => { if (!m) return ""; if (m.meta?.deleted) return "🚫 " + T("msgDeleted"); if (m.meta?.call) return callLabel(m); const ic = { voice: "🎤 ", image: "📷 ", location: "📍 ", task: "✅ " }[m.kind] || "";
   return ic + (m.sender_id === me.id ? m.text : (msgText(m, c) ?? m.text)); };
 async function loadChats() { try { [chats, contacts] = await Promise.all([B.listChats(), B.listContacts().catch(() => contacts)]); } catch (e) { console.error(e); } }
 async function openChat(id, highlight) {
@@ -460,10 +460,11 @@ function bindNav() {
 }
 function renderHome() {
   if (st.tab === "tools") return renderTools();
-  const list = chats.filter(c => c.kind !== "self").sort((a, b) => (b.my_pinned - a.my_pinned) || (b.last_message_at || "").localeCompare(a.last_message_at || ""));
+  const arch = new Set(ls.get("archived", [])); const nArch = chats.filter(c => c.kind !== "self" && arch.has(c.id)).length; if (!nArch) st.showArch = false;
+  const list = chats.filter(c => c.kind !== "self" && (st.showArch ? arch.has(c.id) : !arch.has(c.id))).sort((a, b) => (b.my_pinned - a.my_pinned) || (b.last_message_at || "").localeCompare(a.last_message_at || ""));
   const q = st.homeSearch.toLowerCase();
   const seg = st.seg || "direct";
-  const segList = list.filter(c => seg === "group" ? c.kind === "group" : seg === "req" ? isRequest(c) : c.kind !== "group" && !isRequest(c));
+  const segList = st.showArch ? list : list.filter(c => seg === "group" ? c.kind === "group" : seg === "req" ? isRequest(c) : c.kind !== "group" && !isRequest(c));
   const nReq = list.filter(isRequest).length;
   const shown = q ? segList.filter(c => chatTitle(c).toLowerCase().includes(q)) : segList;
   const unreadOf = k => list.filter(c => k === "req" ? isRequest(c) : k === "group" ? c.kind === "group" : c.kind !== "group" && !isRequest(c)).reduce((n, c) => n + (c.unread || 0), 0);
@@ -477,6 +478,7 @@ function renderHome() {
     </header>
     <div class="scroll list" id="hl">
       ${wordOfDay()}
+      ${st.showArch ? `<button class="row card archrow" id="arb"><span class="e">←</span><div class="grow"><b>📦 ${esc(T("archive"))}</b><small>${esc(T("archiveSub"))}</small></div></button>` : nArch && !q ? `<button class="row card archrow" id="arb"><span class="e">📦</span><div class="grow"><b>${esc(T("archive"))}</b></div><span class="badge alt">${nArch}</span></button>` : ""}
       ${seg === "req" ? `<p class="s" style="margin:0 4px 8px;color:var(--mut)">${esc(T("requestsSub"))}</p>` : ""}
       ${!DEMO && pushSupported() && Notification.permission === "default" && !ls.get("pushDismiss", false) ? `<div class="pushcard"><span class="pi">🔔</span><div class="grow"><b>${esc(T("pushTitle"))}</b><small>${esc(T("pushSub"))}</small></div>
         <button class="btn grad" id="pon" style="width:auto;margin:0;padding:9px 14px">${esc(T("enable"))}</button><button id="pdx" class="pdx">✕</button></div>` : ""}
@@ -484,14 +486,14 @@ function renderHome() {
         <div class="avw">${avHtml(c, "av" + (c.kind === "direct" && st.online.has(others(c)[0]?.user_id) ? " on" : ""))}${c.kind === "direct" && others(c)[0]?.lang && others(c)[0].lang !== me.lang ? `<span class="lbadge">${esc(others(c)[0].lang.slice(0, 2).toUpperCase())}</span>` : ""}</div><div class="grow">
         <div class="t1"><span class="nm">${esc(chatTitle(c))}</span><small>${c.my_pinned ? "📌 " : ""}${c.last ? (fmtDay(c.last.created_at) === T("today") ? fmtTime(c.last.created_at) : fmtDay(c.last.created_at)) : ""}</small></div>
         <div class="t2"><span class="pv">${esc(previewText(c.last, c)) || `<i>${esc(T("noMsgs"))}</i>`}</span>${c.unread ? `<span class="badge">${c.unread}</span>` : c.kind === "direct" ? `<span class="lang">${esc(langName(others(c)[0]?.lang))}</span>` : ""}</div></div></div>`).join("")}
-      ${!shown.length && seg === "direct" && list.length && !q ? `<div class="emptybig"><div class="eico">💬</div><h3>${esc(T("noActive"))}</h3><p>${esc(nReq ? T("noActiveReq") : T("noChats"))}</p><button class="btn grad" id="e3">＋ ${esc(T("newChat"))}</button></div>` : ""}
-      ${!shown.length && seg === "group" && !q ? `<div class="emptybig"><h3>👥 ${esc(T("noGroups"))}</h3><button class="btn grad" id="e2">＋ ${esc(T("newGroup"))}</button></div>` : ""}
-      ${!list.length ? `<div class="emptybig"><div class="bubbles"><span>שלום</span><span>Hello</span><span>สวัสดี</span><span>Привет</span><span>مرحبا</span><span>你好</span></div>
+      ${!shown.length && !st.showArch && seg === "direct" && list.length && !q ? `<div class="emptybig"><div class="eico">💬</div><h3>${esc(T("noActive"))}</h3><p>${esc(nReq ? T("noActiveReq") : T("noChats"))}</p><button class="btn grad" id="e3">＋ ${esc(T("newChat"))}</button></div>` : ""}
+      ${!shown.length && !st.showArch && seg === "group" && !q ? `<div class="emptybig"><h3>👥 ${esc(T("noGroups"))}</h3><button class="btn grad" id="e2">＋ ${esc(T("newGroup"))}</button></div>` : ""}
+      ${!list.length && !nArch ? `<div class="emptybig"><div class="bubbles"><span>שלום</span><span>Hello</span><span>สวัสดี</span><span>Привет</span><span>مرحبا</span><span>你好</span></div>
         <h3>${esc(T("emptyTitle"))}</h3><p>${esc(T("noChats"))}</p><button class="btn grad" id="e1">＋ ${esc(T("newChat"))}</button></div>` : ""}
       <div id="sres"></div><div style="height:90px"></div>
     </div><button class="fab" id="fab" aria-label="${esc(T("newChat"))}">＋</button>${bottomNav("chats")}`;
   bindNav();
-  $("#hl1").onclick = langSheet;
+  $("#hl1").onclick = langSheet; $("#arb") && ($("#arb").onclick = () => { st.showArch = !st.showArch; rerender(); });
   $("#pon") && ($("#pon").onclick = enablePush); $("#pdx") && ($("#pdx").onclick = () => { ls.set("pushDismiss", true); rerender(); });
   document.querySelector(".seg").onclick = e => { const b = e.target.closest("[data-seg]"); if (b) { st.seg = b.dataset.seg; rerender(); } };
   $("#fab").onclick = () => seg === "group" ? newGroupSheet() : newChatSheet(); $("#e1") && ($("#e1").onclick = newChatSheet); $("#e2") && ($("#e2").onclick = newGroupSheet); $("#e3") && ($("#e3").onclick = newChatSheet);
@@ -511,11 +513,13 @@ function rowMenu(id) {
   sheet(`<h2>${esc(chatTitle(c))}</h2><div class="menu">
     <button data-k="pin"><span class="e">📌</span>${esc(c.my_pinned ? T("unpinChat") : T("pinChat"))}</button>
     <button data-k="info"><span class="e">ℹ️</span>${esc(T("contactInfo"))}</button>
-    <button data-k="read"><span class="e">✓✓</span>${esc(T("markRead"))}</button></div>`, o => o.onclick = async e => {
+    <button data-k="read"><span class="e">✓✓</span>${esc(T("markRead"))}</button>
+    <button data-k="arch"><span class="e">📦</span>${esc(ls.get("archived", []).includes(c.id) ? T("unarchive") : T("toArchive"))}</button></div>`, o => o.onclick = async e => {
     const b = e.target.closest("[data-k]"); if (!b) return; closeSheet(); const k = b.dataset.k;
     if (k === "pin") { c.my_pinned = !c.my_pinned; rerender(); await B.setMember(c.id, { pinned: c.my_pinned }).catch(() => {}); }
     if (k === "info") { await openChat(c.id); nav("info"); }
-    if (k === "read") { c.unread = 0; rerender(); await B.markRead(c.id).catch(() => {}); } });
+    if (k === "read") { c.unread = 0; rerender(); await B.markRead(c.id).catch(() => {}); }
+    if (k === "arch") { const a = ls.get("archived", []); const on = a.includes(c.id); ls.set("archived", on ? a.filter(x => x !== c.id) : [...a, c.id]); toast(T(on ? "unarchived" : "archived")); rerender(); } });
 }
 function renderTools() {
   const tools = [["cam", "📷", T("liveCam"), T("liveCamSub"), "#7c3aed,#db2777"], ["docs", "📄", T("docs"), T("docsSub"), "#2563eb,#06b6d4"],
@@ -706,6 +710,7 @@ function bubble(m) {
     : `<span class="typingdots"><i></i><i></i><i></i></span> <span class="mut">${esc(T("translating"))}</span>`;
   const showOrig = self || (!mine && main !== m.text && (st.showOrig.has(m.id) || chatPref(c.id).mode === "both"));
   let body = "";
+  if (m.meta?.deleted) return `<div class="b ${mine ? "me" : "them"} deleted" data-mid="${m.id}" id="m-${m.id}">${who}<div class="main mut">🚫 ${esc(T(mine ? "youDeleted" : "msgDeleted"))}</div><div class="meta">${fmtTime(m.created_at)}</div></div>`;
   if (m.reply_to) { const q = msgs.find(x => x.id === m.reply_to);
     body += `<div class="quote" data-goto="${m.reply_to}"><b>${esc(q ? (q.sender_id === me.id ? T("you") : nameOf(c.members.find(x => x.user_id === q.sender_id))) : "")}</b><div>${esc(q ? quoteText(q) : T("msgGone"))}</div></div>`; }
   if (m.kind === "file") { const f = m.meta || {};
@@ -739,6 +744,8 @@ function bubble(m) {
     if (m.kind === "image" && !ocr) a.push(["ocr", T("trImage")]);
     if (m.text) a.push(["star", "⭐ " + T("star")]);
     if (!self) a.push(["pin", "📌 " + (c.pinned_message_id === m.id ? T("unpin") : T("pin"))]);
+    if (mine && m.text && (m.kind === "text" || m.kind === "task") && !m.meta?.call) a.push(["edit", "✏️ " + T("editMsg")]);
+    if (mine && !m.meta?.call) a.push(["unsend", "🗑️ " + T("deleteAll")]);
     a.push(["copy", T("copy")]);
     const PI = { reply: "↩️", copy: "📋", listen: "🔊", orig: "🌐", fwd: "➡️", share: "📤" }, prim = [];
     for (const k of ["reply", "copy", "listen", mine || self ? "fwd" : "orig"]) { const i = a.findIndex(x => x[0] === k); if (i >= 0) prim.push(a.splice(i, 1)[0]); }
@@ -750,7 +757,7 @@ function bubble(m) {
   const rx = Object.entries(m.reactions || {}); if (rx.length) { const cnt = {}; rx.forEach(([, e]) => rxList(e).forEach(x => cnt[x] = (cnt[x] || 0) + 1)); const myRx = rxList((m.reactions || {})[me.id]);
     body += `<div class="rxs">${Object.entries(cnt).map(([e, n]) => `<span class="${myRx.includes(e) ? "mine" : ""}" data-rx="${e}" data-id="${m.id}">${e}${n > 1 ? " " + n : ""}</span>`).join("")}</div>`; }
   const ticks = mine && !self ? `<span class="ticks ${isRead(m) ? "read" : ""}">${isRead(m) ? "✓✓" : "✓"}</span>` : "";
-  return `<div class="b ${mine ? "me" : "them"} ${st.highlight === m.id ? "hl" : ""}" data-mid="${m.id}" id="m-${m.id}">${who}${body}<div class="meta">${!mine && !self && m.text && m.src_lang && m.src_lang !== me.lang && main && main !== m.text ? `<button class="trtag" data-act="orig" data-id="${m.id}" title="${esc(T("showOriginal"))}">🌐 ${esc(T("fromLang", { lang: langName(m.src_lang) }))}</button>` : ""}${(main || m.text) ? `<button class="cpy" data-act="copy" data-id="${m.id}" title="${esc(T("copy"))}" aria-label="${esc(T("copy"))}">📋</button>` : ""}${m.meta?.sched ? "⏰ " : ""}${fmtTime(m.created_at)} ${ticks}</div></div>`;
+  return `<div class="b ${mine ? "me" : "them"} ${st.highlight === m.id ? "hl" : ""}" data-mid="${m.id}" id="m-${m.id}">${who}${body}<div class="meta">${!mine && !self && m.text && m.src_lang && m.src_lang !== me.lang && main && main !== m.text ? `<button class="trtag" data-act="orig" data-id="${m.id}" title="${esc(T("showOriginal"))}">🌐 ${esc(T("fromLang", { lang: langName(m.src_lang) }))}</button>` : ""}${(main || m.text) ? `<button class="cpy" data-act="copy" data-id="${m.id}" title="${esc(T("copy"))}" aria-label="${esc(T("copy"))}">📋</button>` : ""}${m.meta?.sched ? "⏰ " : ""}${m.meta?.edited ? `<span class="edtag">${esc(T("edited"))}</span> ` : ""}${fmtTime(m.created_at)} ${ticks}</div></div>`;
 }
 function hl(s) { const t = esc(s); if (!st.search) return t; const q = esc(st.search).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); return t.replace(new RegExp(q, "gi"), x => `<span class="hl-txt">${x}</span>`); }
 function renderMsgs(toBottom) {
@@ -797,6 +804,13 @@ async function msgClick(e) {
       if (m.sender_id === me.id && cur.kind !== "self") { const tl = targetLangs(cur)[0]; t = (tl && m.translations?.[tl]) || t; }
       await copyText(t); toast(T("copied")); }
     if (k === "reply") { setReply(m); }
+    if (k === "unsend") { st.open = null; st.more = null;
+      sheet(`<h2>${esc(T("deleteAllQ"))}</h2><p class="mut" style="margin:0 0 14px">${esc(T("deleteAllSub"))}</p><button class="btn" id="dla" style="background:#dc2626;color:#fff">🗑️ ${esc(T("deleteAll"))}</button><button class="btn alt" id="dlx">${esc(T("cancel"))}</button>`, o => {
+        $("#dlx", o).onclick = closeSheet;
+        $("#dla", o).onclick = async () => { closeSheet(); const old = { ...m }; m.meta = { ...(m.meta || {}), deleted: true }; m.text = ""; m.translations = {}; renderMsgs();
+          try { await B.updateMessage(m.id, { text: "", translations: {}, media_url: null, meta: { ...(old.meta || {}), deleted: true } }); if (cur.pinned_message_id === m.id) pinMsg(null); }
+          catch (x) { console.error(x); Object.assign(m, old); renderMsgs(); toast(T("error")); } }; }); return; }
+    if (k === "edit") { st.open = null; st.more = null; renderMsgs(); editSheet(m); return; }
     if (k === "fix") fixSheet(m, txt);
     if (k === "corr") corrSheet(m);
     if (k === "word") wordSheet(m, txt);
@@ -885,6 +899,17 @@ function taskSheet() {
   sheet(`<h2>✅ ${esc(T("task"))}</h2><textarea class="in" id="tk" placeholder="${esc(T("taskPh"))}"></textarea><button class="btn" id="tks">${esc(T("send"))}</button>`, () => {
     $("#tk").focus(); $("#tks").onclick = () => { const v = $("#tk").value.trim(); if (!v) return; closeSheet(); doSend(v, "task"); }; });
 }
+
+/* ---------- עריכת הודעה ששלחתי ---------- */
+function editSheet(m) { const c = cur;
+  sheet(`<h2>✏️ ${esc(T("editMsg"))}</h2><textarea class="in" id="edt" rows="4" style="width:100%;resize:vertical">${esc(m.text)}</textarea>
+    <button class="btn grad" id="eds">${esc(T("saveEdit"))}</button><button class="btn alt" id="edx">${esc(T("cancel"))}</button>`, o => {
+    const ta = $("#edt", o); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); $("#edx", o).onclick = closeSheet;
+    $("#eds", o).onclick = async () => { const text = ta.value.trim(); if (!text || text === m.text) return closeSheet(); const b = $("#eds", o); b.disabled = true; b.innerHTML = `<span class="spin"></span>`;
+      try { const r = await translateOut(text, c); const meta = { ...(m.meta || {}), edited: true, back: r.back || null };
+        const patch = { text, src_lang: r.src_lang || m.src_lang || me.lang, translations: r.translations || {}, meta };
+        await B.updateMessage(m.id, patch); Object.assign(m, patch); closeSheet(); renderMsgs(); toast(T("editSaved")); }
+      catch (x) { console.error(x); b.disabled = false; b.textContent = T("saveEdit"); toast(T("error")); } }; }); }
 
 /* ---------- שליחה ---------- */
 async function translateOut(text, c) {
@@ -1000,7 +1025,7 @@ async function transcribe(m, c) {
 
 const EMOJI = "😀 😂 🤣 😊 😍 🥰 😘 😉 😎 🤩 🥳 😇 🙂 🤗 🤔 😐 🙄 😴 😢 😭 😡 😱 😮 🤯 😅 😬 🙏 👍 👎 👏 🙌 💪 👌 ✌️ 🤝 👋 ❤️ 🧡 💛 💚 💙 💜 🔥 ⭐ ✨ 🎉 🎂 🎁 ✅ ❌ ⚠️ ❓ ❗ 💯 👀 💡 📞 📷 🏠 🚗 ⏰ 📅 💰 🍕 ☕ 🌙 ☀️ 🌧️".split(" ");
 /* ---------- תשובה, העברה, שיתוף, קבצים ---------- */
-const quoteText = q => q.kind === "image" ? "📷 " + T("photo") : q.kind === "voice" && !q.text ? "🎤 " + T("voice") : q.kind === "file" ? "📄 " + (q.meta?.name || T("file")) : q.kind === "location" ? "📍 " + T("location") : (msgText(q, cur) ?? q.text ?? "");
+const quoteText = q => q.meta?.deleted ? "🚫 " + T("msgDeleted") : q.kind === "image" ? "📷 " + T("photo") : q.kind === "voice" && !q.text ? "🎤 " + T("voice") : q.kind === "file" ? "📄 " + (q.meta?.name || T("file")) : q.kind === "location" ? "📍 " + T("location") : (msgText(q, cur) ?? q.text ?? "");
 const fileIcon = n => { const e = String(n || "").split(".").pop().toLowerCase(); return { pdf: "📕", doc: "📘", docx: "📘", xls: "📗", xlsx: "📗", csv: "📗", ppt: "📙", pptx: "📙", zip: "🗜️", rar: "🗜️", mp3: "🎵", wav: "🎵", mp4: "🎬", mov: "🎬", txt: "📄" }[e] || "📄"; };
 const fmtSize = b => !b ? "" : b < 1024 ? b + " B" : b < 1048576 ? (b / 1024).toFixed(0) + " KB" : (b / 1048576).toFixed(1) + " MB";
 async function sendFile(f) {
