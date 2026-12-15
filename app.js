@@ -1539,6 +1539,20 @@ const DICT = { R: null, sr: null };
 const srLang = l => ({ he: "he-IL", en: "en-US", ar: "ar-IL", ru: "ru-RU", yi: "he-IL", th: "th-TH", zh: "zh-CN", es: "es-ES", fr: "fr-FR", de: "de-DE", it: "it-IT", pt: "pt-BR", uk: "uk-UA", am: "am-ET", tr: "tr-TR", fa: "fa-IR", hi: "hi-IN", ja: "ja-JP", ko: "ko-KR" })[l] || l;
 const onlyLang = l => `The speaker speaks ONLY ${langName(l)} (${l}). Transcribe exactly what was said, word for word, in ${langName(l)} only, in its normal script. Never translate, never output any other language, even if a word sounds similar to another language.`;
 function dictStop(btn) { DICT.sr = null; btn?.classList.remove("rec"); const t = $("#tx"); if (t) { t.dispatchEvent(new Event("input")); t.focus(); } }
+// אחרי שעוצרים: ההקלטה המלאה נשלחת לתמלול מדויק בשפה של המשתמש, והטקסט בתיבה מתחלף בגרסה המדויקת
+async function dictRefine(btn, R, base, live) {
+  if (!R) return dictStop(btn);
+  await new Promise(res => { try { R.r.onstop = res; R.r.stop(); } catch { res(); } }); R.s.getTracks().forEach(t => t.stop());
+  if (Date.now() - R.t0 < 900) return dictStop(btn);
+  const tx = $("#tx"); btn?.classList.remove("rec"); if (btn) { btn.disabled = true; btn.classList.add("busy"); }
+  const old = tx?.placeholder; if (tx) { tx.readOnly = true; tx.classList.add("refining"); }
+  try { const r = await B.ai("voice", { ...(await audioForAi(new Blob(R.chunks, { type: R.mime }))), targets: [], src_hint: me.lang, lang: me.lang, force_lang: me.lang, context: onlyLang(me.lang) + (cur?.context ? " Topic: " + cur.context : ""), glossary: cur?.glossary });
+    const text = (r.transcript || "").trim(); const t2 = $("#tx");
+    if (text && t2 && t2.value.trim() === (base + live).trim()) t2.value = base + text; }
+  catch (e) { console.error(e); }
+  const t3 = $("#tx"); if (t3) { t3.readOnly = false; t3.classList.remove("refining"); if (old) t3.placeholder = old; }
+  const b2 = $("#dct"); if (b2) { b2.disabled = false; b2.classList.remove("busy"); } dictStop(b2);
+}
 async function toggleDictation() {
   const btn = $("#dct");
   if (DICT.sr) { const r = DICT.sr; DICT.sr = null; try { r.stop(); } catch {} return; }
@@ -1547,13 +1561,14 @@ async function toggleDictation() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (SR && !ls.get("dictServer", false)) {
     const r = new SR(); r.lang = srLang(me.lang); r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
-    const tx = $("#tx"); const base = tx && tx.value.trim() ? tx.value.trim() + " " : ""; let got = false;
-    r.onresult = e => { let s = ""; for (const x of e.results) s += x[0].transcript; got = true; const t = $("#tx"); if (t) { t.value = base + s; t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 120) + "px"; } };
+    const tx = $("#tx"); const base = tx && tx.value.trim() ? tx.value.trim() + " " : ""; let got = false, live = "", R = null;
+    getRecorder().then(x => { if (DICT.sr === r) { R = x; R.t0 = Date.now(); R.r.start(250); } else x.s.getTracks().forEach(t => t.stop()); }).catch(() => {});
+    r.onresult = e => { let s = ""; for (const x of e.results) s += x[0].transcript; got = true; live = s; const t = $("#tx"); if (t) { t.value = base + s; t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 120) + "px"; } };
     r.onerror = e => { if (e.error === "no-speech" || e.error === "aborted") return;
       // הזיהוי של המכשיר לא זמין (למשל חסום ברשת) — עוברים לתמלול בשרת
-      if (!got && ["network", "service-not-allowed", "language-not-supported"].includes(e.error)) { ls.set("dictServer", true); DICT.sr = null; btn?.classList.remove("rec"); return dictServerStart(btn); }
+      if (!got && ["network", "service-not-allowed", "language-not-supported"].includes(e.error)) { ls.set("dictServer", true); DICT.sr = null; btn?.classList.remove("rec"); if (R) { R.r.stop(); R.s.getTracks().forEach(t => t.stop()); } return dictServerStart(btn); }
       if (e.error === "not-allowed") toast(T("micError")); };
-    r.onend = () => { if (DICT.sr === r) { try { r.start(); return; } catch {} } dictStop(btn); };
+    r.onend = () => { if (DICT.sr === r) { try { r.start(); return; } catch {} } DICT.sr = null; dictRefine(btn, R, base, live); };
     try { r.start(); DICT.sr = r; btn?.classList.add("rec"); toast("🎙️ " + T("speakNow"), 1800); return; } catch { DICT.sr = null; }
   }
   dictServerStart(btn);

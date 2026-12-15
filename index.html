@@ -124,7 +124,7 @@ input,textarea,select{font:inherit;color:inherit}
 .dct{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;flex-shrink:0;align-self:flex-end;margin-bottom:4px}
 .dct svg{width:24px;height:24px;fill:currentColor}
 .dct.rec{background:#ef4444;color:#fff!important;animation:dctp 1.2s infinite}
-.dct:disabled{opacity:.45}
+.dct:disabled{opacity:.45}.dct.busy{animation:dctspin 1s linear infinite}@keyframes dctspin{to{transform:rotate(360deg)}}#tx.refining{background:linear-gradient(90deg,#f3f0ff,#fff,#f3f0ff);background-size:200% 100%;animation:refsh 1.2s linear infinite}@keyframes refsh{to{background-position:-200% 0}}
 @keyframes dctp{0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,.5)}50%{box-shadow:0 0 0 8px rgba(239,68,68,0)}}
 .send{width:50px;height:50px;border-radius:18px;background:var(--grad);color:#fff;display:grid;place-items:center;flex-shrink:0;box-shadow:0 6px 16px rgba(124,58,237,.4);transition:.15s}
 .send:active{transform:scale(.92)}.send svg{width:23px;height:23px;fill:#fff}
