@@ -111,7 +111,9 @@ S.en = {
   members:"{n} members", you:"You", error:"Something went wrong. Try again.", noChats:"No chats yet — press + to start",
   addContact:"Add contact", invite:"Invite", contacts:"Contacts", install:"Install the app",
   installSub:"Add to home screen for an icon like a regular app", loading:"Loading…",
-  helpHtml:`<h3>New in update 16</h3><ul>
+  helpHtml:`<h3>New in update 17</h3><ul>
+<li><b>🎤 Quiet speech is heard</b> — voice messages, dictation, face to face, calls and lectures raise a weak voice automatically. While you record a voice message, a moving bar shows that you are being heard. If it does not move, check the microphone. Older recordings stay as they were.</li></ul>
+<h3>New in update 16</h3><ul>
 <li><b>📞 Calls connect on blocked networks too</b> — if the network blocks a direct connection, the call switches by itself to voice through the server within about 12 seconds, with a slight delay and with subtitles. Video needs a direct connection; without it the call continues as voice.</li>
 <li><b>Clearer calls</b> — the other side's voice is at full volume, and is lowered only while the translation is read aloud. Translations are read one after another, and the first word of a sentence is no longer cut off.</li>
 <li><b>Messages</b> — messages that arrived while the phone was asleep appear when you return. Text you started to write is kept when you move between chats.</li></ul>
@@ -269,7 +271,9 @@ S.he = {
   members:"{n} משתתפים", you:"אתה", error:"משהו השתבש. נסה שוב.", noChats:"עדיין אין שיחות — לחץ + כדי להתחיל",
   addContact:"הוספת איש קשר", invite:"הזמנה", contacts:"אנשי קשר", install:"התקנת האפליקציה",
   installSub:"הוספה למסך הבית — אייקון כמו אפליקציה רגילה", loading:"טוען…",
-  helpHtml:`<h3>חדש בעדכון 16</h3><ul>
+  helpHtml:`<h3>חדש בעדכון 17</h3><ul>
+<li><b>🎤 שומעים גם דיבור חלש</b> — בהודעות קוליות, בהכתבה, בפנים מול פנים, בשיחות ובהרצאות, קול חלש מוגבר לבד. בזמן הקלטת הודעה קולית יש פס שזז ומראה ששומעים אותך. אם הוא לא זז, בדוק את המיקרופון. הקלטות ישנות נשארות כמו שהיו.</li></ul>
+<h3>חדש בעדכון 16</h3><ul>
 <li><b>📞 שיחות גם ברשת חסומה</b> — אם הרשת חוסמת חיבור ישיר, השיחה עוברת לבד תוך כ-12 שניות לקול דרך השרת, עם עיכוב קל ועם כתוביות. וידאו צריך חיבור ישיר; בלעדיו השיחה ממשיכה בקול.</li>
 <li><b>שיחה ברורה יותר</b> — שומעים את הצד השני בעוצמה מלאה, והקול שלו יורד רק בזמן שהתרגום מוקרא. התרגומים מוקראים אחד אחרי השני, והמילה הראשונה במשפט כבר לא נחתכת.</li>
 <li><b>הודעות</b> — הודעות שהגיעו כשהאפליקציה הייתה ברקע מופיעות כשחוזרים. טקסט שהתחלת לכתוב נשמר כשעוברים בין שיחות.</li></ul>

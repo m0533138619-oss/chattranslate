@@ -966,21 +966,42 @@ function sendLocation() {
     const m = await sendMsg({ chat_id: cur.id, kind: "location", text: "", meta: { lat: p.coords.latitude, lng: p.coords.longitude } }); addMsg(m);
   }, () => toast(T("error")), { enableHighAccuracy: true, timeout: 15000 });
 }
+/* הגברה אוטומטית של המיקרופון: דיבור חלש או רחוק עולה לעוצמה רגילה, ודיבור חזק לא נצרם */
+function boostMic(raw, ac) {
+  const own = !ac; ac ||= newAc(); if (!ac || !raw.getAudioTracks().length) return null;
+  try {
+    const src = ac.createMediaStreamSource(new MediaStream(raw.getAudioTracks())), hp = ac.createBiquadFilter(), g = ac.createGain(), lim = ac.createDynamicsCompressor(), out = ac.createMediaStreamDestination(), an = ac.createAnalyser();
+    hp.type = "highpass"; hp.frequency.value = 80; g.gain.value = 3; an.fftSize = 2048;
+    lim.threshold.value = -8; lim.knee.value = 4; lim.ratio.value = 20; lim.attack.value = .002; lim.release.value = .15;
+    src.connect(hp); hp.connect(an); hp.connect(g); g.connect(lim); lim.connect(out);
+    const buf = new Float32Array(an.fftSize); let noise = .001, gain = 3; const o = { stream: out.stream, level: 0 };
+    const iv = setInterval(() => { an.getFloatTimeDomainData(buf); let e = 0; for (const x of buf) e += x * x; const rms = Math.sqrt(e / buf.length); o.level = Math.min(1, rms * gain * 5);
+      if (rms < noise * 2.5 || rms < .0012) { if (rms > 1e-6) noise = Math.max(.0003, Math.min(.02, noise * .95 + rms * .05)); return; }
+      noise = Math.min(.02, noise * 1.01); const want = Math.max(1, Math.min(14, .13 / rms)); gain += (want - gain) * (want < gain ? .5 : .25); g.gain.setTargetAtTime(gain, ac.currentTime, .04); }, 80);
+    o.stop = () => { clearInterval(iv); try { src.disconnect(); lim.disconnect(); } catch {} out.stream.getTracks().forEach(t => t.stop()); if (own) ac.close?.().catch?.(() => {}); };
+    return o;
+  } catch (e) { console.error(e); if (own) ac.close?.().catch?.(() => {}); return null; }
+}
+// לפני תמלול: מביאים כל קטע לעוצמה מלאה, כדי שגם לחישה תובן
+function levelPcm(pcm) { const a = []; const st0 = Math.max(1, Math.floor(pcm.length / 8000)); for (let i = 0; i < pcm.length; i += st0) a.push(Math.abs(pcm[i])); a.sort((x, y) => x - y);
+  const top = a[Math.floor(a.length * .99)] || 0; if (top < .0015) return pcm; const g = Math.min(25, .7 / top); if (g <= 1.05) return pcm; return pcm.map(x => Math.max(-1, Math.min(1, x * g))); }
 /* הקלטה קולית */
 let mediaStream = null;
 async function getRecorder() {
-  const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+  const ac = newAc(); let raw; try { raw = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true } }); } catch (e) { ac?.close?.(); throw e; }
+  if (ac && ac.state !== "running") await Promise.race([ac.resume().catch(() => {}), sleep(400)]);
+  const bm = ac?.state === "running" ? boostMic(raw, ac) : null; const s = { getTracks: () => [...raw.getTracks(), { stop() { bm?.stop(); if (ac && ac.state !== "closed") ac.close().catch(() => {}); } }] };
   const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"].find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || "";
-  const r = new MediaRecorder(s, mime ? { mimeType: mime } : {}); const chunks = []; r.ondataavailable = e => chunks.push(e.data);
-  return { r, s, chunks, mime: (mime || "audio/webm").split(";")[0] };
+  const r = new MediaRecorder(bm ? bm.stream : raw, { ...(mime ? { mimeType: mime } : {}), audioBitsPerSecond: 48000 }); const chunks = []; r.ondataavailable = e => chunks.push(e.data);
+  return { r, s, chunks, level: () => bm?.level || 0, mime: (mime || "audio/webm").split(";")[0] };
 }
 async function startRec() {
   try { st.rec = await getRecorder(); st.rec.t0 = Date.now(); st.rec.r.start(250);
     $("#sd")?.classList.add("rec"); $("#sd").innerHTML = ICON.send;
     const d = document.createElement("div"); d.className = "recbar"; d.id = "recbar";
-    d.innerHTML = `<button class="reccancel" id="rcx">✕ ${esc(T("cancel"))}</button><span class="recdot"></span><b id="rct">0:00</b><span class="mut">${esc(T("recording"))}</span>`;
+    d.innerHTML = `<button class="reccancel" id="rcx">✕ ${esc(T("cancel"))}</button><span class="recdot"></span><b id="rct">0:00</b><span class="reclv"><i id="rlv"></i></span><span class="mut">${esc(T("recording"))}</span>`;
     $(".comp").appendChild(d); $("#rcx").onclick = () => stopRec(false);
-    st.recT = setInterval(() => { const t = Math.floor((Date.now() - st.rec?.t0) / 1000) || 0; const el = $("#rct"); if (el) el.textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; }, 300);
+    st.recT = setInterval(() => { const lv = $("#rlv"); if (lv) lv.style.width = Math.round((st.rec?.level() || 0) * 100) + "%"; const t = Math.floor((Date.now() - st.rec?.t0) / 1000) || 0; const el = $("#rct"); if (el) el.textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; }, 120);
   } catch (e) { console.error(e); st.rec = null; toast(T("micError")); }
 }
 // ממיר את ההקלטה ל-WAV (פורמט שהבינה המלאכותית תמיד מבינה)
@@ -989,7 +1010,7 @@ async function toWav(blob) {
   const buf = await ac.decodeAudioData(await blob.arrayBuffer()); ac.close?.();
   const rate = 16000, len = Math.ceil(buf.duration * rate);
   const off = new OfflineAudioContext(1, len, rate); const src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start();
-  const pcm = (await off.startRendering()).getChannelData(0);
+  const pcm = levelPcm((await off.startRendering()).getChannelData(0));
   const dv = new DataView(new ArrayBuffer(44 + pcm.length * 2)); const w = (o, str) => [...str].forEach((c, i) => dv.setUint8(o + i, c.charCodeAt(0)));
   w(0, "RIFF"); dv.setUint32(4, 36 + pcm.length * 2, true); w(8, "WAVE"); w(12, "fmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
   dv.setUint32(24, rate, true); dv.setUint32(28, rate * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); w(36, "data"); dv.setUint32(40, pcm.length * 2, true);
@@ -1689,7 +1710,10 @@ async function openCallMedia(k) {
   let s = null; try { s = await callMedia(k.video); } catch (e) { console.error(e); if (k.video) { try { s = await callMedia(false); k.camOff = true; } catch {} } }
   if (call !== k) { s?.getTracks().forEach(t => t.stop()); return false; }
   if (!s) { toast(T("micError")); endCall(true); return false; }
-  k.stream = s; if (k.muted) s.getAudioTracks().forEach(t => t.enabled = false); return true;
+  if (k.ac && k.ac.state !== "running") await Promise.race([k.ac.resume().catch(() => {}), sleep(400)]);
+  if (call !== k) { s.getTracks().forEach(t => t.stop()); return false; }
+  k.mic = s; k.boost = k.ac?.state === "running" ? boostMic(s, k.ac) : null;
+  k.stream = k.boost ? new MediaStream([...k.boost.stream.getAudioTracks(), ...s.getVideoTracks()]) : s; if (k.muted) s.getAudioTracks().forEach(t => t.enabled = false); return true;
 }
 async function startCall(video = false) {
   const c = cur; if (!c || c.kind !== "direct") return; if (call) return toast(T("callBusy"));
@@ -1803,7 +1827,7 @@ function endCall(notify, silent, stOverride) {
   [k.ringT, k.tick, k.hb, k.accT].forEach(clearInterval); [k.noAns, k.relayT, k.restartT].forEach(clearTimeout); ringTone(false); vibrate(0);
   try { k.vad?.stop(); } catch {}
   try { k.pc?.close(); } catch {}
-  k.stream?.getTracks().forEach(t => t.stop()); k.ac?.close?.().catch?.(() => {}); k.wl?.release?.().catch?.(() => {});
+  k.boost?.stop(); for (const x of [k.stream, k.mic]) x?.getTracks().forEach(t => t.stop()); k.ac?.close?.().catch?.(() => {}); k.wl?.release?.().catch?.(() => {});
   navigator.serviceWorker?.getRegistration().then(r => r?.getNotifications({ tag: "call-" + k.id })).then(l => l?.forEach(n => n.close())).catch(() => {});
   setTimeout(() => { k.ch?.close(); k.ringOut?.close(); }, 1500);
   k.result = { st: stOverride || (k.t0 ? "done" : "missed"), dur: k.t0 ? Math.round((Date.now() - k.t0) / 1000) : 0 };
@@ -2065,13 +2089,13 @@ function joinLecture(code) {
 }
 // זיהוי קטעי דיבור (שיחה, הרצאה). שומר גם את חצי השנייה שלפני תחילת הדיבור, כדי שהמילה הראשונה לא תיחתך
 function speechCapture(stream, { ac, isPaused, onSeg, onRaw, silence = 900, maxMs = 12000 }) {
-  const own = !ac; ac ||= newAc(); const src = ac.createMediaStreamSource(new MediaStream(stream.getAudioTracks())), sp = ac.createScriptProcessor(4096, 1, 1), R = 16000, ratio = ac.sampleRate / R;
-  let pre = [], preN = 0, seg = null, segN = 0, voiced = 0, quiet = 0, noise = .006, low = 1, pos = 0, done = false;
+  const own = !ac; ac ||= newAc(); const bm = own ? boostMic(stream, ac) : null, src = ac.createMediaStreamSource(new MediaStream((bm ? bm.stream : stream).getAudioTracks())), sp = ac.createScriptProcessor(4096, 1, 1), R = 16000, ratio = ac.sampleRate / R;
+  let pre = [], preN = 0, seg = null, segN = 0, voiced = 0, quiet = 0, noise = .004, low = 1, pos = 0, done = false;
   const flush = forced => { if (!seg) return; const parts = seg, n = segN, v = voiced; if (forced) noise = Math.max(noise, Math.min(low, .05)); seg = null; segN = voiced = quiet = 0; low = 1;
-    if (v < .25 * R) return; const all = new Float32Array(n); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; } onSeg(pcmWav(all, R)); };
+    if (v < .25 * R) return; const all = new Float32Array(n); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; } onSeg(pcmWav(levelPcm(all), R)); };
   sp.onaudioprocess = e => { if (done) return; const x = e.inputBuffer.getChannelData(0); const out = []; let s = 0;
     for (; pos < x.length; pos += ratio) { const a = Math.floor(pos), b = Math.min(x.length, Math.max(a + 1, Math.floor(pos + ratio))); let t = 0; for (let i = a; i < b; i++) t += x[i]; t /= b - a; out.push(t); s += t * t; } pos -= x.length;
-    const pcm = Float32Array.from(out), rms = Math.sqrt(s / (pcm.length || 1)), paused = isPaused?.(), loud = !paused && rms > Math.max(.012, noise * 3);
+    const pcm = Float32Array.from(out), rms = Math.sqrt(s / (pcm.length || 1)), paused = isPaused?.(), loud = !paused && rms > Math.max(.01, noise * 2.5);
     onRaw?.(pcm, loud); if (paused) { flush(); pre = []; preN = 0; return; }
     if (!loud) noise = noise * .97 + rms * .03;
     if (!seg) { pre.push(pcm); preN += pcm.length; while (preN - pre[0].length > .45 * R) preN -= pre.shift().length;
@@ -2080,7 +2104,7 @@ function speechCapture(stream, { ac, isPaused, onSeg, onRaw, silence = 900, maxM
     low = Math.min(low, rms); if (loud) { voiced += pcm.length; quiet = 0; } else quiet += pcm.length;
     if (quiet > silence / 1000 * R) flush(); else if (segN > maxMs / 1000 * R) flush(true); };
   const mute = ac.createGain(); mute.gain.value = 0; src.connect(sp); sp.connect(mute); mute.connect(ac.destination);
-  return { stop() { if (done) return; done = true; flush(); try { src.disconnect(); sp.disconnect(); } catch {} if (own) ac.close?.().catch?.(() => {}); } };
+  return { stop() { if (done) return; done = true; flush(); try { src.disconnect(); sp.disconnect(); } catch {} bm?.stop(); if (own) ac.close?.().catch?.(() => {}); } };
 }
 const vadSegments = (stream, isPaused, onBlob, maxMs = 12000) => speechCapture(stream, { isPaused, onSeg: onBlob, maxMs, silence: 1000 });
 
