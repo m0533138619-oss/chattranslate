@@ -83,7 +83,7 @@ function RealBackend() {
       }));
     },
     async updateChat(id, patch) { ok(await sb.from("chats").update(patch).eq("id", id)); },
-    async listMessages(chatId) { return ok(await sb.from("messages").select("*").eq("chat_id", chatId).order("created_at", { ascending: true }).limit(500)); },
+    async listMessages(chatId) { return ok(await sb.from("messages").select("*").eq("chat_id", chatId).order("created_at", { ascending: false }).limit(500)).reverse(); },
     async sendMessage(row) { return ok(await sb.from("messages").insert({ ...row, sender_id: uid }).select().single()); },
     async updateMessage(id, patch) { ok(await sb.from("messages").update(patch).eq("id", id)); },
     async markRead(chatId) { ok(await sb.from("chat_members").update({ last_read_at: new Date().toISOString() }).eq("chat_id", chatId).eq("user_id", uid)); },
@@ -98,7 +98,7 @@ function RealBackend() {
         .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages" }, p => h.msg(p.new, "UPDATE"))
         .on("postgres_changes", { event: "*", schema: "public", table: "chat_members" }, p => h.member(p.new, p.eventType))
         .on("postgres_changes", { event: "UPDATE", schema: "public", table: "chats" }, p => h.chat(p.new))
-        .subscribe();
+        .subscribe(s => { if (s === "SUBSCRIBED") h.up?.(); });
     },
     joinTyping(chatId, cb) {
       if (typingCh) sb.removeChannel(typingCh);
@@ -287,11 +287,12 @@ const fmtDay = iso => { const d = new Date(iso), t = new Date(); if (d.toDateStr
   return d.toLocaleDateString(uiLang, { weekday: "long", day: "numeric", month: "long", year: d.getFullYear() === t.getFullYear() ? undefined : "numeric" }); };
 const langSelect = (id, val) => `<select class="in" id="${id}">${LANGS.map(([c, n]) => `<option value="${c}" ${c === val ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>`;
 const blobB64 = blob => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(",")[1]); fr.readAsDataURL(blob); });
-function speak(text, lang) {
+function speak(text, lang, queue) {
   if (!("speechSynthesis" in window) || !text) return;
-  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = lang;
+  if (!queue) speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = lang;
   const cp = cur ? chatPref(cur.id) : {}; u.rate = +cp.rate || 1;
-  const vs = speechSynthesis.getVoices(); const v = (cp.voice && vs.find(x => x.name === cp.voice && x.lang.toLowerCase().startsWith(lang))) || vs.find(v => v.lang.toLowerCase().startsWith(lang)); if (v) u.voice = v;
+  const is = x => { const l = x.lang.toLowerCase().replace("_", "-"); return l.startsWith(lang) || (lang === "he" && l.startsWith("iw")); };
+  const vs = speechSynthesis.getVoices(); const v = (cp.voice && vs.find(x => x.name === cp.voice && is(x))) || vs.find(is); if (v) u.voice = v;
   speechSynthesis.speak(u);
 }
 function nav(v, push = true) { view = v; if (push) history.pushState({ v, c: cur?.id }, ""); rerender(); }
@@ -428,13 +429,13 @@ function deviceInfo() {
   return { timezone: tz, country: (TZ[tz] || reg || "").toUpperCase() || null, device: dev };
 }
 async function startApp() {
-  B.subscribe({ msg: onMsg, member: onMember, chat: onChat }); listenRings();
+  B.subscribe({ msg: onMsg, member: onMember, chat: onChat, up: () => syncNow() }); listenRings();
   B.touch(deviceInfo()).catch(() => {});
   B.presence(set => { st.online = set; if (view === "chat") renderHeaderSub(); if (view === "home") document.querySelectorAll("[data-c]").forEach(r => { const c = chats.find(x => x.id === r.dataset.c);
     r.querySelector(".av")?.classList.toggle("on", !!(c && c.kind === "direct" && set.has(others(c)[0]?.user_id))); }); });
   setInterval(() => { if (!document.hidden) B.touch({}).catch(() => {}); }, 60000);
   subscribePush(true);
-  document.addEventListener("visibilitychange", () => B.touch({}).catch(() => {}));
+  document.addEventListener("visibilitychange", () => { B.touch({}).catch(() => {}); if (!document.hidden) syncNow(); }); addEventListener("online", () => syncNow());
   me.isAdmin = await B.isAdmin().catch(() => false);
   await loadChats();
   history.replaceState({ v: "home" }, ""); view = "home"; rerender();
@@ -659,11 +660,13 @@ function renderChat() {
   $("#cb").onclick = () => history.back();
   $("#cm").onclick = chatMenu; $("#ccall") && ($("#ccall").onclick = () => startCall(false)); $("#cvid") && ($("#cvid").onclick = () => startCall(true));
   const tx = $("#tx"), sd = $("#sd");
-  tx.oninput = () => { tx.style.height = "auto"; tx.style.height = Math.min(tx.scrollHeight, 120) + "px";
+  tx.value = st.draft?.[c.id] || "";
+  tx.oninput = () => { (st.draft ||= {})[c.id] = tx.value; tx.style.height = "auto"; tx.style.height = Math.min(tx.scrollHeight, 120) + "px";
     sd.innerHTML = tx.value.trim() ? ICON.send : ICON.mic;
     if (!self && Date.now() - (st.lastTyping || 0) > 2000) { st.lastTyping = Date.now(); B.sendTyping(c.id); } };
   tx.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && matchMedia("(pointer:fine)").matches) { e.preventDefault(); doSend(); } };
   sd.onclick = () => { if (DICT.R || DICT.sr) return toggleDictation(); if (tx.value.trim()) return doSend(); if (st.rec) return stopRec(true); startRec(); };
+  if (tx.value) { tx.style.height = Math.min(tx.scrollHeight, 120) + "px"; sd.innerHTML = ICON.send; }
   $("#dct").onclick = toggleDictation;
   $("#att").onclick = attachSheet;
   $("#emb").onclick = () => { const ex = $("#emop"); if (ex) return ex.remove();
@@ -922,29 +925,28 @@ async function doSend(text, kind = "text") {
   $("#emop")?.remove();
   const tx = $("#tx"); text = text ?? tx.value.trim(); if (!text || st.busy) return;
   if (me.blocked) return toast(T("blockedMsg"));
-  const c = cur; st.busy = true; const sd = $("#sd"); if (kind === "text") { sd.innerHTML = `<span class="morph"></span>`; }
+  const c = cur; st.busy = true; const sd = $("#sd"); if (kind === "text") { sd.innerHTML = `<span class="morph"></span>`; tx.value = ""; tx.style.height = "auto"; delete (st.draft ||= {})[c.id]; }
+  const putBack = () => { if (kind !== "text") return; const t = cur === c && $("#tx"); if (t && !t.value.trim()) { t.value = text; t.dispatchEvent(new Event("input")); } else if (!t) (st.draft ||= {})[c.id] = text; };
   let r = { src_lang: me.lang, translations: {} };
   try { r = await translateOut(text, c); } catch (e) { console.error(e); }
   if (r.warning) {
     st.busy = false; sd.innerHTML = ICON.send;
     sheet(`<h2>⚠️ ${esc(T("warnTitle"))}</h2><div class="warnbox">${esc(r.warning)}</div>
       <button class="btn" id="wsend">${esc(T("sendAnyway"))}</button><button class="btn alt" id="wedit">${esc(T("edit"))}</button>`, () => {
-      $("#wedit").onclick = () => { closeSheet(); if (kind === "text") { tx.value = text; tx.focus(); } };
-      $("#wsend").onclick = () => { closeSheet(); commit(); };
-    });
-    if (kind === "text") tx.value = "";
+      $("#wedit").onclick = () => { closeSheet(); $("#tx")?.focus(); };
+      $("#wsend").onclick = () => { closeSheet(); const t = $("#tx"); if (kind === "text" && t && t.value.trim() === text) { t.value = ""; t.dispatchEvent(new Event("input")); } commit(); };
+    }); putBack();
     return;
   }
-  if (kind === "text") { tx.value = ""; tx.style.height = "auto"; }
   await commit();
   async function commit() {
     try { const m = await sendMsg({ chat_id: c.id, kind, text, src_lang: r.src_lang || me.lang, translations: r.translations || {}, meta: r.back ? { back: r.back } : {} });
-      addMsg(m); } catch (e) { console.error(e); toast(T("error")); if (kind === "text") tx.value = text; }
+      addMsg(m); } catch (e) { console.error(e); toast(T("error")); putBack(); }
     st.busy = false; const s = $("#sd"); if (s) s.innerHTML = $("#tx")?.value.trim() ? ICON.send : ICON.mic;
   }
 }
 async function sendMsg(row) { if (st.reply && cur && row.chat_id === cur.id) { row.reply_to = st.reply.id; st.reply = null; renderReplyBar(); } return B.sendMessage(row); }
-function addMsg(m) { if (!cur || m.chat_id !== cur.id) return; const i = msgs.findIndex(x => x.id === m.id); if (i >= 0) msgs[i] = m; else msgs.push(m); renderMsgs(true); }
+function addMsg(m) { if (!cur || m.chat_id !== cur.id) return; const i = msgs.findIndex(x => x.id === m.id); if (i >= 0) { msgs[i] = m; renderMsgs(); } else { msgs.push(m); renderMsgs(true); } }
 async function sendImage(file, translate) {
   if (!file) return; toast(T("loading"));
   try { const img = await shrinkImage(file); const url = await B.upload(img, "jpg");
@@ -994,7 +996,7 @@ async function toWav(blob) {
   for (let i = 0; i < pcm.length; i++) dv.setInt16(44 + i * 2, Math.max(-1, Math.min(1, pcm[i])) * 0x7fff, true);
   return new Blob([dv], { type: "audio/wav" });
 }
-async function audioForAi(blob) { try { return { mime: "audio/wav", data: await blobB64(await toWav(blob)) }; } catch (e) { console.error(e); return { mime: blob.type.split(";")[0] || "audio/webm", data: await blobB64(blob) }; } }
+async function audioForAi(blob) { if (blob.type === "audio/wav") return { mime: "audio/wav", data: await blobB64(blob) }; try { return { mime: "audio/wav", data: await blobB64(await toWav(blob)) }; } catch (e) { console.error(e); return { mime: blob.type.split(";")[0] || "audio/webm", data: await blobB64(blob) }; } }
 async function stopRec(send) {
   const R = st.rec; st.rec = null; clearInterval(st.recT); $("#sd")?.classList.remove("rec"); $("#recbar")?.remove(); if (!R) return;
   await new Promise(res => { R.r.onstop = res; R.r.stop(); }); R.s.getTracks().forEach(t => t.stop());
@@ -1124,9 +1126,18 @@ function renderInfo() {
 }
 
 /* ---------- זמן אמת ---------- */
+// חזרה מהרקע / חיבור שנפל וחזר: משלימים הודעות שהגיעו בינתיים
+async function syncNow() {
+  if (!me || document.hidden || st.syncing || Date.now() - (st.syncAt || 0) < 4000) return; st.syncing = true; st.syncAt = Date.now();
+  try { const c = cur; if (c && view === "chat") { const l = (await B.listMessages(c.id)).filter(m => !c.my_cleared || m.created_at > c.my_cleared);
+      if (cur === c) { const sig = a => a.map(m => m.id + (m.text || "") + JSON.stringify([m.translations, m.meta, m.reactions])).join(); if (sig(l) !== sig(msgs)) { msgs = l; renderMsgs(); } B.markRead(c.id).catch(() => {}); } }
+    else if (view === "home") { await loadChats(); if (view === "home" && !$("#ov") && document.activeElement?.id !== "hq") rerender(); }
+  } catch (e) { console.error(e); } st.syncing = false;
+}
 function onMsg(m, ev) {
+  if (ev === "UPDATE" && cur && m.chat_id === cur.id && !msgs.some(x => x.id === m.id)) return;
   if (cur && m.chat_id === cur.id) { if (ev === "INSERT" && m.sender_id === me.id && msgs.some(x => x.id === m.id)) return;
-    addMsg(m); if (m.sender_id !== me.id && ev === "INSERT") { B.markRead(cur.id).catch(() => {}); st.typing = null; renderHeaderSub(); if (cur.pinned_message_id) renderPin(); } }
+    addMsg(m); if (m.sender_id !== me.id && ev === "INSERT") { if (!document.hidden) B.markRead(cur.id).catch(() => {}); st.typing = null; renderHeaderSub(); if (cur.pinned_message_id) renderPin(); } }
   if (ev === "INSERT" && m.sender_id !== me.id && (document.hidden || !cur || m.chat_id !== cur.id)) notifyLocal(m);
   if (view === "home") loadChats().then(() => view === "home" && rerender());
 }
@@ -1645,8 +1656,12 @@ function rerender() {
 }
 
 // ===== שיחות קול מתורגמות (WebRTC + כתוביות מתורגמות) =====
+// אם הרשת חוסמת חיבור ישיר בין המכשירים, השיחה עוברת לבד לקול דרך השרת (relay) ולא נופלת.
 const CALL_ICE = [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }, { urls: "stun:stun.cloudflare.com:3478" }];
+const CALL_T = { ring: 60000, connect: 12000, retry: 3000, lost: 25000 };
 let call = null;
+const endedCalls = new Set();
+const newAc = () => { try { const ac = new (window.AudioContext || window.webkitAudioContext)(); ac.resume?.().catch?.(() => {}); return ac; } catch { return null; } };
 const fmtDur = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 function callLabel(m) { const r = callLabel0(m); return m.meta?.call?.video ? r.replace("📞", "🎥") : r; }
 function callLabel0(m) { const k = m.meta?.call || {}, out = m.sender_id === me.id;
@@ -1656,104 +1671,163 @@ function callLabel0(m) { const k = m.meta?.call || {}, out = m.sender_id === me.
   return "📞 " + T("voiceCall"); }
 function listenRings() { if (DEMO || !me?.id || st.ringCh) return; st.ringCh = B.callCh("ring-" + me.id, onRing); }
 function onRing(d) {
-  if (d.t !== "ring") return;
-  if (call) { if (call.id !== d.callId) { const ch = B.callCh("call-" + d.callId, () => {}); setTimeout(() => { ch.send({ t: "busy" }); setTimeout(() => ch.close(), 1500); }, 800); } return; }
-  call = { id: d.callId, incoming: true, video: !!d.video, peer: { id: d.from, name: d.name, lang: d.lang }, chatId: d.chatId, caps: [], state: "ringing", tts: !d.video };
-  call.ch = B.callCh("call-" + d.callId, onSig); ringTone(true); vibrate([400, 200, 400, 200, 400]); renderCall();
-  call.noAns = setTimeout(() => { if (call?.state === "ringing" && call.incoming) endCall(false, true); }, 40000);
+  if (d.t !== "ring" || !d.callId || endedCalls.has(d.callId)) return;
+  if (call) { if (call.id !== d.callId) { endedCalls.add(d.callId); const ch = B.callCh("call-" + d.callId, () => {}); ch.send({ t: "busy" }); setTimeout(() => ch.close(), 3000); } return; }
+  const k = call = { id: d.callId, incoming: true, video: !!d.video, peer: { id: d.from, name: d.name, lang: d.lang }, chatId: d.chatId, caps: [], state: "ringing", tts: !d.video };
+  k.ch = B.callCh("call-" + d.callId, onSig); ringTone(true); vibrate([400, 200, 400, 200, 400]); renderCall(); ringNotify(k);
+  k.noAns = setTimeout(() => { if (call === k && k.state === "ringing") endCall(false, true); }, CALL_T.ring);
+}
+// האפליקציה פתוחה ברקע — מקפיצים התראה על שיחה נכנסת
+async function ringNotify(k) {
+  if (!document.hidden || !("Notification" in window) || Notification.permission !== "granted") return;
+  try { const reg = await navigator.serviceWorker?.getRegistration(); if (call !== k) return;
+    await reg?.showNotification("📞 " + (k.peer.name || ""), { body: T(k.video ? "incomingVideo" : "incomingCall"), icon: "icon-192.png", tag: "call-" + k.id, requireInteraction: true, data: { call: 1 } }); } catch {}
 }
 const callMedia = video => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: video ? { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } } : false });
+// פותח מיקרופון (ומצלמה) לשיחה. מחזיר false אם השיחה נגמרה בזמן שחיכינו לאישור
+async function openCallMedia(k) {
+  let s = null; try { s = await callMedia(k.video); } catch (e) { console.error(e); if (k.video) { try { s = await callMedia(false); k.camOff = true; } catch {} } }
+  if (call !== k) { s?.getTracks().forEach(t => t.stop()); return false; }
+  if (!s) { toast(T("micError")); endCall(true); return false; }
+  k.stream = s; if (k.muted) s.getAudioTracks().forEach(t => t.enabled = false); return true;
+}
 async function startCall(video = false) {
   const c = cur; if (!c || c.kind !== "direct") return; if (call) return toast(T("callBusy"));
   const o = others(c)[0]; if (!o) return;
-  call = { id: rid(), incoming: false, video: !!video, peer: { id: o.user_id, name: chatTitle(c), lang: o.lang || "en" }, chatId: c.id, caps: [], state: "calling", tts: !video };
-  renderCall();
-  try { call.stream = await callMedia(call.video); } catch (e) { console.error(e); if (call.video) { try { call.stream = await callMedia(false); call.video = false; } catch {} } if (!call.stream) { toast(T("micError")); return endCall(false); } }
-  renderCall();
+  const k = call = { id: rid(), incoming: false, video: !!video, peer: { id: o.user_id, name: chatTitle(c), lang: o.lang || "en" }, chatId: c.id, caps: [], state: "calling", tts: !video, ac: newAc() };
+  renderCall(); if (!await openCallMedia(k)) return;
+  renderCall(); keepAwake(k);
   if (DEMO) return demoCall();
-  call.ch = B.callCh("call-" + call.id, onSig);
-  try { const m = await sendMsg({ chat_id: c.id, kind: "text", text: "📞", src_lang: me.lang, translations: {}, meta: { call: { id: call.id, st: "ring", video: call.video } } }); call.msg = m; addMsg?.(m); } catch (e) { console.error(e); }
-  const ring = B.callCh("ring-" + o.user_id, () => {}); call.ringOut = ring;
-  const send = () => ring.send({ t: "ring", callId: call?.id, from: me.id, name: me.name, lang: me.lang, chatId: c.id, video: !!call?.video });
-  setTimeout(send, 700); call.ringT = setInterval(() => { if (call?.state === "calling") send(); }, 2500);
-  ringTone(true, true);
-  call.noAns = setTimeout(() => { if (call?.state === "calling") { toast(T("callNoAnswer")); endCall(true, false, "missed"); } }, 40000);
+  k.ch = B.callCh("call-" + k.id, onSig);
+  const ring = k.ringOut = B.callCh("ring-" + o.user_id, () => {});
+  const send = () => { if (call === k && k.state === "calling") ring.send({ t: "ring", callId: k.id, from: me.id, name: me.name, lang: me.lang, chatId: c.id, video: !!k.video }); };
+  send(); k.ringT = setInterval(send, 2500); ringTone(true, true);
+  k.noAns = setTimeout(() => { if (call === k && k.state === "calling") { toast(T("callNoAnswer")); endCall(true, false, "missed"); } }, CALL_T.ring);
+  try { const m = await B.sendMessage({ chat_id: c.id, kind: "text", text: "📞", src_lang: me.lang, translations: {}, meta: { call: { id: k.id, st: "ring", video: k.video } } });
+    k.msg = m; addMsg(m); if (call !== k) saveCallMsg(k); } catch (e) { console.error(e); }
 }
-function newPc() {
-  const pc = new RTCPeerConnection({ iceServers: CALL_ICE }); call.pc = pc; call.iceQ = [];
-  call.stream.getTracks().forEach(t => pc.addTrack(t, call.stream));
-  pc.onicecandidate = e => { if (e.candidate) call?.ch.send({ t: "ice", c: e.candidate.toJSON() }); };
-  pc.ontrack = e => { call.remote = e.streams[0]; const a = $("#callau"); if (a) { a.srcObject = e.streams[0]; a.play().catch(() => {}); } const rv = $("#callrv"); if (rv) { rv.srcObject = e.streams[0]; rv.play().catch(() => {}); } };
-  pc.onconnectionstatechange = () => { if (!call) return;
-    if (pc.connectionState === "connected") { callConnected(); }
-    if (pc.connectionState === "failed") { toast(T("callFailed"), 4000); endCall(true); } };
+function newPc(k) {
+  const pc = new RTCPeerConnection({ iceServers: CALL_ICE }); k.pc = pc; k.iceQ ||= [];
+  k.stream.getTracks().forEach(t => pc.addTrack(t, k.stream));
+  pc.onicecandidate = e => { if (e.candidate && call === k) k.ch.send({ t: "ice", c: e.candidate.toJSON() }); };
+  pc.ontrack = e => { if (call !== k || k.relay) return; k.remote = e.streams[0]; attachRemote(k); };
+  pc.onconnectionstatechange = () => { if (call !== k || k.relay) return; const s = pc.connectionState;
+    if (s === "connected") { clearTimeout(k.relayT); clearTimeout(k.restartT); k.relayT = k.restartT = null; k.weak = false; k.t0 ? renderCall() : callConnected(); }
+    else if (s === "disconnected" || s === "failed") { if (k.t0 && !k.weak) { k.weak = true; renderCall(); }
+      if (!k.incoming && !k.restartT) k.restartT = setTimeout(() => restartIce(k), s === "failed" ? 0 : CALL_T.retry);
+      armRelay(k); } };
   return pc;
 }
+async function restartIce(k) { if (call !== k || k.relay || !k.pc) return;
+  try { await k.pc.setLocalDescription(await k.pc.createOffer({ iceRestart: true })); k.ch.send({ t: "offer", sdp: k.pc.localDescription.toJSON() }); } catch (e) { console.error(e); } }
+function armRelay(k) { if (!k.relayT) k.relayT = setTimeout(() => goRelay(k, true), CALL_T.connect); }
+function attachRemote(k) { if (!k.remote) return; for (const el of [$("#callau"), $("#callrv")]) if (el && el.srcObject !== k.remote) { el.srcObject = k.remote; el.play().catch(() => {}); } callVol(k); }
 async function onSig(d) {
-  if (!call) return;
+  const k = call; if (!k) return; k.heard = Date.now();
   try {
-    if (d.t === "accept" && !call.incoming) { clearInterval(call.ringT); clearTimeout(call.noAns); ringTone(false); call.peer.lang = d.lang || call.peer.lang; call.state = "connecting"; renderCall();
-      const pc = newPc(); await pc.setLocalDescription(await pc.createOffer()); call.ch.send({ t: "offer", sdp: pc.localDescription.toJSON() }); }
-    else if (d.t === "offer" && call.incoming) { const pc = call.pc || newPc(); await pc.setRemoteDescription(d.sdp);
-      for (const c of call.iceQ.splice(0)) await pc.addIceCandidate(c).catch(() => {});
-      await pc.setLocalDescription(await pc.createAnswer()); call.ch.send({ t: "answer", sdp: pc.localDescription.toJSON() }); }
-    else if (d.t === "answer" && call.pc) { await call.pc.setRemoteDescription(d.sdp); for (const c of call.iceQ.splice(0)) await call.pc.addIceCandidate(c).catch(() => {}); }
-    else if (d.t === "ice") { if (call.pc?.remoteDescription) await call.pc.addIceCandidate(d.c).catch(() => {}); else (call.iceQ ||= []).push(d.c); }
+    if (d.t === "accept") {
+      if (k.incoming) { if (k.state === "ringing") endCall(false, true); return; } // ענו ממכשיר אחר שלי
+      if (k.pc) { if (k.pc.localDescription && !k.pc.remoteDescription) k.ch.send({ t: "offer", sdp: k.pc.localDescription.toJSON() }); return; }
+      clearInterval(k.ringT); clearTimeout(k.noAns); ringTone(false); k.peer.lang = d.lang || k.peer.lang; k.state = "connecting"; renderCall(); armRelay(k);
+      const pc = newPc(k); await pc.setLocalDescription(await pc.createOffer()); k.ch.send({ t: "offer", sdp: pc.localDescription.toJSON() }); }
+    else if (d.t === "offer" && k.incoming && k.stream && !k.relay) { const pc = k.pc || newPc(k); await pc.setRemoteDescription(d.sdp);
+      for (const c of k.iceQ.splice(0)) await pc.addIceCandidate(c).catch(() => {});
+      await pc.setLocalDescription(await pc.createAnswer()); k.ch.send({ t: "answer", sdp: pc.localDescription.toJSON() }); }
+    else if (d.t === "answer" && k.pc && k.pc.signalingState === "have-local-offer") { await k.pc.setRemoteDescription(d.sdp); for (const c of k.iceQ.splice(0)) await k.pc.addIceCandidate(c).catch(() => {}); }
+    else if (d.t === "ice") { if (k.pc?.remoteDescription) await k.pc.addIceCandidate(d.c).catch(() => {}); else (k.iceQ ||= []).push(d.c); }
+    else if (d.t === "relay") goRelay(k, false);
+    else if (d.t === "au") { if (!k.relay) goRelay(k, false); playRelay(k, d); }
     else if (d.t === "decline") { toast(T("callDeclined")); endCall(false, false, "declined"); }
-    else if (d.t === "busy") { toast(T("callPeerBusy")); endCall(false, false, "missed"); }
-    else if (d.t === "bye") { endCall(false); }
-    else if (d.t === "cap") { addCap({ who: "them", o: d.o, tr: d.tr }); if (call.tts && d.tr) speak(d.tr, me.lang); }
+    else if (d.t === "busy" && k.state === "calling") { toast(T("callPeerBusy")); endCall(false, false, "missed"); }
+    else if (d.t === "bye") endCall(false);
+    else if (d.t === "cap") { addCap({ who: "them", o: d.o, tr: d.tr }); if (k.tts && d.tr) sayInCall(k, d.tr); }
   } catch (e) { console.error(e); }
 }
 async function acceptCall() {
-  if (!call) return; ringTone(false); vibrate(0); clearTimeout(call.noAns); call.state = "connecting"; renderCall();
-  try { call.stream = await callMedia(call.video); } catch (e) { try { call.stream = await callMedia(false); call.camOff = true; } catch { toast(T("micError")); return endCall(true); } }
-  renderCall(); newPc(); call.ch.send({ t: "accept", lang: me.lang });
+  const k = call; if (!k || k.state !== "ringing") return; k.ac = newAc(); ringTone(false); vibrate(0); clearTimeout(k.noAns); k.state = "connecting"; renderCall();
+  if (!await openCallMedia(k)) return;
+  renderCall(); keepAwake(k); newPc(k); armRelay(k);
+  const send = () => k.ch.send({ t: "accept", lang: me.lang }); send();
+  k.accT = setInterval(() => { if (call !== k || k.relay || k.pc?.remoteDescription) return clearInterval(k.accT); send(); }, 2500);
 }
 function declineCall() { if (!call) return; call.ch?.send({ t: "decline" }); endCall(false); }
 function callConnected() {
-  if (call.t0) return; call.t0 = Date.now(); call.state = "live"; ringTone(false); renderCall();
-  call.tick = setInterval(() => { const el = $("#calltm"); if (el && call?.t0) el.textContent = fmtDur((Date.now() - call.t0) / 1000); }, 500);
-  startVad();
+  const k = call; if (!k || k.t0) return; k.t0 = Date.now(); k.state = "live"; ringTone(false); renderCall();
+  k.tick = setInterval(() => { const el = $("#calltm"); if (el && call === k) el.textContent = fmtDur((Date.now() - k.t0) / 1000); callVol(k); }, 300);
+  startVad(k);
 }
+// ----- קול דרך השרת -----
+function goRelay(k, tell) {
+  if (call !== k || k.relay || !k.stream) return; k.relay = true; k.weak = false; [k.relayT, k.restartT].forEach(clearTimeout); clearInterval(k.accT);
+  if (tell) k.ch.send({ t: "relay" });
+  try { k.pc?.close(); } catch {} k.pc = null; k.remote = null;
+  if (k.video) { k.video = false; k.stream.getVideoTracks().forEach(t => { t.stop(); k.stream.removeTrack(t); }); k.tts = true; toast(T("callNoVideo"), 4000); }
+  k.ac ||= newAc(); if (k.ac) { k.ac.resume?.().catch?.(() => {}); k.out = k.ac.createMediaStreamDestination(); k.remote = k.out.stream; k.playAt = 0; }
+  k.heard = Date.now();
+  k.hb = setInterval(() => { if (call !== k) return clearInterval(k.hb); k.ch.send({ t: "hb" }); if (Date.now() - k.heard > CALL_T.lost) { toast(T("callLost"), 4000); endCall(true); } }, 5000);
+  if (k.t0) renderCall(); else callConnected();
+}
+const RELAY_RATE = 8000, RELAY_LEN = 2560; // 320 אלפיות שנייה בכל חבילה
+const muEnc = x => { let s = Math.max(-1, Math.min(1, x)) * 32635 | 0; const sg = s < 0 ? 0x80 : 0; if (sg) s = -s; s += 132; let e = 7; for (let m = 0x4000; !(s & m) && e > 0; m >>= 1) e--; return ~(sg | e << 4 | s >> e + 3 & 15) & 255; };
+const muDec = u => { u = ~u & 255; const e = u >> 4 & 7; const s = ((u & 15) << 3) + 132 << e; return (u & 128 ? 132 - s : s - 132) / 32768; };
+function relaySend(k, pcm16, speaking) { // pcm16 = 16kHz
+  if (!k.relay || !k.ch) { k.rbuf = null; return; }
+  const b = k.rbuf ||= { d: new Uint8Array(RELAY_LEN), n: 0, prev: null, hold: 0 };
+  if (speaking) b.voice = true;
+  for (let i = 0; i + 1 < pcm16.length; i += 2) { b.d[b.n++] = muEnc((pcm16[i] + pcm16[i + 1]) / 2);
+    if (b.n < RELAY_LEN) continue;
+    const pack = btoa(String.fromCharCode(...b.d)); b.n = 0;
+    if (b.voice) { if (!b.hold && b.prev) k.ch.send({ t: "au", a: b.prev }); b.hold = 3; } // כולל רגע לפני תחילת הדיבור
+    if (b.hold > 0) { b.hold--; k.ch.send({ t: "au", a: pack }); b.prev = null; } else b.prev = pack; // שקט — לא שולחים
+    b.voice = speaking; }
+}
+function playRelay(k, d) {
+  if (!k.out || !d.a) return; const s = atob(d.a), buf = k.ac.createBuffer(1, s.length, RELAY_RATE), ch = buf.getChannelData(0); for (let i = 0; i < s.length; i++) ch[i] = muDec(s.charCodeAt(i));
+  const now = k.ac.currentTime; if (k.playAt < now + .02) k.playAt = now + .25; if (k.playAt > now + 2.5) return; // פיגור גדול — מדלגים כדי להדביק
+  const n = k.ac.createBufferSource(); n.buffer = buf; n.connect(k.out); n.start(k.playAt); k.playAt += buf.duration; k.played = (k.played || 0) + 1;
+}
+// ----- הקראת התרגום בזמן השיחה: בתור, בלי לקטוע, ועם הנמכת הקול המקורי -----
+function sayInCall(k, text) { (k.said ||= []).push({ t: Date.now(), text }); k.said = k.said.slice(-6); speak(text, me.lang, true); callVol(k); }
+function callVol(k) { const a = $("#callau"); if (a) { const v = k.tts && window.speechSynthesis?.speaking ? .25 : 1; if (a.volume !== v) a.volume = v; } }
+// המיקרופון קלט את ההקראה של הטלפון עצמו? לא שולחים אותה חזרה
+function isTtsEcho(k, text) { const w = s => String(s).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean); const a = w(text); if (!a.length) return false;
+  return (k.said || []).some(x => { if (Date.now() - x.t > 25000) return false; const b = new Set(w(x.text)); return a.length > 1 && a.filter(y => b.has(y)).length / a.length >= .75; }); }
+async function keepAwake(k) { try { if (call === k && !k.wl && !document.hidden) { const w = await navigator.wakeLock?.request("screen"); if (!w) return; if (call !== k) return w.release(); k.wl = w; w.addEventListener("release", () => { k.wl = null; }); } } catch {} }
+document.addEventListener("visibilitychange", () => { if (call && !document.hidden) { if (call.stream) keepAwake(call); call.ac?.resume?.().catch?.(() => {}); attachRemote(call); } });
+addEventListener("pagehide", e => { if (call && !e.persisted) endCall(true); });
+function saveCallMsg(k) { const meta = { ...(k.msg.meta || {}), call: { id: k.id, video: !!k.msg.meta?.call?.video, ...k.result } };
+  k.msg.meta = meta; B.updateMessage(k.msg.id, { meta }).catch(() => {}); if (view === "chat") renderMsgs(); }
 function endCall(notify, silent, stOverride) {
-  const k = call; if (!k) return; call = null;
+  const k = call; if (!k) return; call = null; endedCalls.add(k.id);
   if (notify) k.ch?.send({ t: "bye" });
-  clearInterval(k.ringT); clearInterval(k.tick); clearTimeout(k.noAns); ringTone(false); vibrate(0);
+  [k.ringT, k.tick, k.hb, k.accT].forEach(clearInterval); [k.noAns, k.relayT, k.restartT].forEach(clearTimeout); ringTone(false); vibrate(0);
   try { k.vad?.stop(); } catch {}
   try { k.pc?.close(); } catch {}
-  k.stream?.getTracks().forEach(t => t.stop());
+  k.stream?.getTracks().forEach(t => t.stop()); k.ac?.close?.().catch?.(() => {}); k.wl?.release?.().catch?.(() => {});
+  navigator.serviceWorker?.getRegistration().then(r => r?.getNotifications({ tag: "call-" + k.id })).then(l => l?.forEach(n => n.close())).catch(() => {});
   setTimeout(() => { k.ch?.close(); k.ringOut?.close(); }, 1500);
-  if (k.msg) { const dur = k.t0 ? Math.round((Date.now() - k.t0) / 1000) : 0;
-    const meta = { ...(k.msg.meta || {}), call: { id: k.id, st: stOverride || (k.t0 ? "done" : "missed"), dur } };
-    k.msg.meta = meta; B.updateMessage(k.msg.id, { meta }).catch(() => {}); if (view === "chat") renderMsgs(); }
+  k.result = { st: stOverride || (k.t0 ? "done" : "missed"), dur: k.t0 ? Math.round((Date.now() - k.t0) / 1000) : 0 };
+  if (k.msg) saveCallMsg(k);
   if (k.caps.length && k.chatId) ls.set("calllog_" + k.chatId, k.caps.slice(-200));
-  speechSynthesis?.cancel?.(); $("#callov")?.remove(); if (!silent && k.t0) toast("📞 " + fmtDur((Date.now() - k.t0) / 1000));
+  window.speechSynthesis?.cancel?.(); $("#callov")?.remove(); if (!silent && k.t0) toast("📞 " + fmtDur((Date.now() - k.t0) / 1000));
 }
-// זיהוי דיבור בצד שלי → הקלטת קטע → תמלול ותרגום → שליחה לצד השני ככתובית
-function startVad() {
-  const ac = new (window.AudioContext || window.webkitAudioContext)(); const src = ac.createMediaStreamSource(call.stream);
-  const an = ac.createAnalyser(); an.fftSize = 1024; src.connect(an); const buf = new Float32Array(an.fftSize);
-  let rec = null, chunks = [], t0 = 0, last = 0, voiced = 0, noise = 0.01; const k = call;
-  const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find(x => window.MediaRecorder?.isTypeSupported?.(x)) || "";
-  const stopSeg = () => { if (!rec) return; const r = rec, v = voiced; rec = null; r.onstop = () => { const b = new Blob(chunks, { type: r.mimeType || "audio/webm" }); chunks = []; if (v >= 5) sendSeg(b, k); }; r.stop(); };
-  const iv = setInterval(() => {
-    if (call !== k) return; if (k.muted) { stopSeg(); return; }
-    an.getFloatTimeDomainData(buf); let s = 0; for (const x of buf) s += x * x; const rms = Math.sqrt(s / buf.length);
-    const loud = rms > Math.max(0.02, noise * 3); if (!loud) noise = noise * 0.98 + rms * 0.02;
-    const now = Date.now(); $("#callme")?.classList.toggle("talk", loud);
-    if (loud) { last = now; if (!rec) { chunks = []; voiced = 0; t0 = now; rec = new MediaRecorder(new MediaStream(k.stream.getAudioTracks()), mime ? { mimeType: mime } : undefined); rec.ondataavailable = e => e.data.size && chunks.push(e.data); rec.start(); } voiced++; }
-    if (rec && (now - last > 900 || now - t0 > 12000)) stopSeg();
-  }, 100);
-  let done = false; k.vad = { stop() { if (done) return; done = true; clearInterval(iv); stopSeg(); ac.close?.().catch?.(() => {}); } };
+// זיהוי דיבור בצד שלי → קטע קול → תמלול ותרגום → שליחה לצד השני ככתובית
+function startVad(k) {
+  k.ac ||= newAc(); if (!k.ac || !k.stream) return; k.chain = Promise.resolve();
+  k.vad = speechCapture(k.stream, { ac: k.ac, isPaused: () => k.muted, silence: 700, maxMs: 9000, onSeg: b => sendSeg(b, k),
+    onRaw: (pcm, loud) => { relaySend(k, pcm, loud && !k.muted); const el = $("#callme"); if (el && el.classList.contains("talk") !== loud) el.classList.toggle("talk", loud); } });
 }
 async function sendSeg(blob, k) {
-  if (call !== k) return; const id = rid(); addCap({ id, who: "me", o: "…" });
-  try { const r = await B.ai("voice", { ...(await audioForAi(blob)), targets: [k.peer.lang], src_hint: me.lang, context: T("callCtx") });
-    const o = (r.transcript || "").trim(); if (!o) return dropCap(id);
-    const tr = k.peer.lang === (r.src_lang || me.lang) ? o : (r.translations?.[k.peer.lang] || o);
-    updCap(id, { o, tr }); if (call === k) k.ch?.send({ t: "cap", o, tr });
-  } catch (e) { console.error(e); updCap(id, { o: "⚠️ " + T("txFailed") }); }
+  if (call !== k) return; const id = rid(); addCap({ id, who: "me", o: "…" }); const before = k.chain;
+  const hist = k.caps.filter(c => c.o && c.o !== "…").slice(-6).map(c => ({ who: c.who === "me" ? me.name : k.peer.name, text: c.o }));
+  const work = (async () => { const body = { ...(await audioForAi(blob)), targets: [k.peer.lang], src_hint: me.lang, context: T("callCtx"), history: hist };
+    try { return await B.ai("voice", body); } catch (e) { console.error(e); if (call !== k) throw e; await sleep(1200); return B.ai("voice", body); } })();
+  work.catch(() => {});
+  k.chain = (async () => { await before; // שומרים על סדר המשפטים
+    try { const r = await work; if (call !== k) return; const o = (r.transcript || "").trim(); if (!o || isTtsEcho(k, o)) return dropCap(id);
+      const tr = k.peer.lang === (r.src_lang || me.lang) ? o : (r.translations?.[k.peer.lang] || o);
+      updCap(id, { o, tr }); k.ch?.send({ t: "cap", o, tr });
+    } catch (e) { console.error(e); updCap(id, { o: "⚠️ " + T("txFailed") }); } })();
 }
 function addCap(c) { if (!call) return; call.caps.push({ t: Date.now(), ...c }); drawCaps(); }
 function updCap(id, p) { const c = call?.caps.find(x => x.id === id); if (c) { Object.assign(c, p); drawCaps(); } }
@@ -1770,12 +1844,12 @@ function renderCall() {
   o.classList.toggle("vid", !!k.video);
   o.innerHTML = `<audio id="callau" autoplay playsinline></audio>${k.video ? `<video id="callrv" autoplay playsinline muted></video><video id="calllv" autoplay playsinline muted ${k.camOff || !k.stream ? "hidden" : ""}></video>` : ""}
     <div class="callhd"><div class="av big">${esc((k.peer.name || "?").trim()[0] || "?")}</div><h2>${esc(k.peer.name || "")}</h2>
-      <div class="callst">${k.state === "live" ? `<b id="calltm">0:00</b> · ` : ""}${esc(stx)} 🌐 ${esc(langName(k.peer.lang))}</div></div>
+      <div class="callst">${k.state === "live" ? `<b id="calltm">0:00</b> · ` : ""}${esc(k.weak ? T("callReconnect") : stx)} 🌐 ${esc(langName(k.peer.lang))}</div>${k.relay ? `<div class="callst" style="font-size:13px">☁️ ${esc(T("callRelay"))}</div>` : ""}</div>
     ${k.state === "live" || k.state === "connecting" ? `<div class="callcaps" id="callcaps"></div>
       <div class="callopt"><label><input type="checkbox" id="calltts" ${k.tts ? "checked" : ""}> 🔊 ${esc(T("callReadTr"))}</label><span id="callme" class="callme">🎙️</span></div>` : `<div class="grow"></div>`}
-    <div class="callbtns">${ring ? `<button class="cb no" id="cdec">📞</button><button class="cb yes" id="cacc">📞</button>`
-      : `<button class="cb ${k.muted ? "on" : ""}" id="cmute">${k.muted ? "🔇" : "🎙️"}</button>${k.video ? `<button class="cb ${k.camOff ? "on" : ""}" id="ccam">${k.camOff ? "🚫" : "📷"}</button><button class="cb" id="cflip">🔄</button>` : ""}<button class="cb no" id="chang">📞</button>`}</div>`;
-  if (k.remote) { const a = $("#callau"); a.srcObject = k.remote; a.play().catch(() => {}); const rv = $("#callrv"); if (rv) { rv.srcObject = k.remote; rv.play().catch(() => {}); } }
+    <div class="callbtns">${ring ? `<button class="cb no" id="cdec" aria-label="${esc(T("callDeclineBtn"))}">📞</button><button class="cb yes" id="cacc" aria-label="${esc(T("callAnswerBtn"))}">📞</button>`
+      : `<button class="cb ${k.muted ? "on" : ""}" id="cmute">${k.muted ? "🔇" : "🎙️"}</button>${k.video ? `<button class="cb ${k.camOff ? "on" : ""}" id="ccam">${k.camOff ? "🚫" : "📷"}</button><button class="cb" id="cflip">🔄</button>` : ""}<button class="cb no" id="chang" aria-label="${esc(T("callHang"))}">📞</button>`}</div>`;
+  attachRemote(k);
   if ($("#calllv") && k.stream) { $("#calllv").srcObject = k.stream; $("#calllv").play().catch(() => {}); }
   $("#ccam") && ($("#ccam").onclick = () => { k.camOff = !k.camOff; k.stream?.getVideoTracks().forEach(t => t.enabled = !k.camOff); renderCall(); });
   $("#cflip") && ($("#cflip").onclick = async () => { try { k.facing = k.facing === "environment" ? "user" : "environment";
@@ -1785,8 +1859,7 @@ function renderCall() {
   $("#cacc") && ($("#cacc").onclick = acceptCall); $("#cdec") && ($("#cdec").onclick = declineCall);
   $("#chang") && ($("#chang").onclick = () => endCall(true));
   $("#cmute") && ($("#cmute").onclick = () => { k.muted = !k.muted; k.stream?.getAudioTracks().forEach(t => t.enabled = !k.muted); renderCall(); });
-  $("#calltts") && ($("#calltts").onchange = e => { k.tts = e.target.checked; const a = $("#callau"); if (a) a.volume = k.tts ? .35 : 1; if (!k.tts) speechSynthesis?.cancel?.(); });
-  const a = $("#callau"); if (a) a.volume = k.tts ? .35 : 1;
+  $("#calltts") && ($("#calltts").onchange = e => { k.tts = e.target.checked; if (!k.tts) window.speechSynthesis?.cancel?.(); callVol(k); });
   o.onclick = e => { const b = e.target.closest("[data-say]"); if (b) speak(b.dataset.say, me.lang); };
   drawCaps();
 }
@@ -1990,19 +2063,26 @@ function joinLecture(code) {
   let first = true; const hi = () => { L.ch.send({ t: "hi", u, first }); first = false; }; setTimeout(hi, 800); L.hiT = setInterval(hi, 20000);
   if (view !== "lecture") nav("lecture"); else renderLecture();
 }
-// זיהוי קטעי דיבור כלליים (להרצאה)
-function vadSegments(stream, isPaused, onBlob, maxMs = 12000) {
-  const ac = new (window.AudioContext || window.webkitAudioContext)(); const an = ac.createAnalyser(); an.fftSize = 1024; ac.createMediaStreamSource(stream).connect(an);
-  const buf = new Float32Array(an.fftSize); let rec = null, chunks = [], t0 = 0, last = 0, voiced = 0, noise = 0.01, done = false;
-  const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find(x => window.MediaRecorder?.isTypeSupported?.(x)) || "";
-  const stopSeg = () => { if (!rec) return; const r = rec, v = voiced; rec = null; r.onstop = () => { const b = new Blob(chunks, { type: r.mimeType || "audio/webm" }); chunks = []; if (v >= 5) onBlob(b); }; r.stop(); };
-  const iv = setInterval(() => { if (isPaused()) return stopSeg();
-    an.getFloatTimeDomainData(buf); let s = 0; for (const x of buf) s += x * x; const rms = Math.sqrt(s / buf.length);
-    const loud = rms > Math.max(0.02, noise * 3); if (!loud) noise = noise * 0.98 + rms * 0.02; const now = Date.now();
-    if (loud) { last = now; if (!rec) { chunks = []; voiced = 0; t0 = now; rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined); rec.ondataavailable = e => e.data.size && chunks.push(e.data); rec.start(); } voiced++; }
-    if (rec && (now - last > 1100 || now - t0 > maxMs)) stopSeg(); }, 100);
-  return { stop() { if (done) return; done = true; clearInterval(iv); stopSeg(); ac.close?.().catch?.(() => {}); } };
+// זיהוי קטעי דיבור (שיחה, הרצאה). שומר גם את חצי השנייה שלפני תחילת הדיבור, כדי שהמילה הראשונה לא תיחתך
+function speechCapture(stream, { ac, isPaused, onSeg, onRaw, silence = 900, maxMs = 12000 }) {
+  const own = !ac; ac ||= newAc(); const src = ac.createMediaStreamSource(new MediaStream(stream.getAudioTracks())), sp = ac.createScriptProcessor(4096, 1, 1), R = 16000, ratio = ac.sampleRate / R;
+  let pre = [], preN = 0, seg = null, segN = 0, voiced = 0, quiet = 0, noise = .006, low = 1, pos = 0, done = false;
+  const flush = forced => { if (!seg) return; const parts = seg, n = segN, v = voiced; if (forced) noise = Math.max(noise, Math.min(low, .05)); seg = null; segN = voiced = quiet = 0; low = 1;
+    if (v < .25 * R) return; const all = new Float32Array(n); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; } onSeg(pcmWav(all, R)); };
+  sp.onaudioprocess = e => { if (done) return; const x = e.inputBuffer.getChannelData(0); const out = []; let s = 0;
+    for (; pos < x.length; pos += ratio) { const a = Math.floor(pos), b = Math.min(x.length, Math.max(a + 1, Math.floor(pos + ratio))); let t = 0; for (let i = a; i < b; i++) t += x[i]; t /= b - a; out.push(t); s += t * t; } pos -= x.length;
+    const pcm = Float32Array.from(out), rms = Math.sqrt(s / (pcm.length || 1)), paused = isPaused?.(), loud = !paused && rms > Math.max(.012, noise * 3);
+    onRaw?.(pcm, loud); if (paused) { flush(); pre = []; preN = 0; return; }
+    if (!loud) noise = noise * .97 + rms * .03;
+    if (!seg) { pre.push(pcm); preN += pcm.length; while (preN - pre[0].length > .45 * R) preN -= pre.shift().length;
+      if (!loud) return; seg = pre; segN = preN; pre = []; preN = 0; }
+    else { seg.push(pcm); segN += pcm.length; }
+    low = Math.min(low, rms); if (loud) { voiced += pcm.length; quiet = 0; } else quiet += pcm.length;
+    if (quiet > silence / 1000 * R) flush(); else if (segN > maxMs / 1000 * R) flush(true); };
+  const mute = ac.createGain(); mute.gain.value = 0; src.connect(sp); sp.connect(mute); mute.connect(ac.destination);
+  return { stop() { if (done) return; done = true; flush(); try { src.disconnect(); sp.disconnect(); } catch {} if (own) ac.close?.().catch?.(() => {}); } };
 }
+const vadSegments = (stream, isPaused, onBlob, maxMs = 12000) => speechCapture(stream, { isPaused, onSeg: onBlob, maxMs, silence: 1000 });
 
 // ===== מסכי היכרות בכניסה הראשונה =====
 function showIntro(done) {

@@ -32,6 +32,7 @@ S.en = {
   correctSub:"Fix the other person's sentence and/or add a note. Both of you will see it.", correctText:"Corrected text", noteLabel:"Note (optional)", removeCorr:"Remove correction",
   voiceCall:"Voice call", callOut:"Outgoing call", callIn:"Incoming call", callDeclined:"Call declined", callNoAnswer:"No answer", callMissed:"Missed call",
   callBusy:"You're already in a call", callPeerBusy:"The other side is in another call", callFailed:"The call couldn't connect (network blocked). Try Wi-Fi.",
+  callRelay:"Voice through the server (slight delay)", callNoVideo:"This network blocks video - continuing with voice", callLost:"The call was disconnected", callReconnect:"Reconnecting…", callAnswerBtn:"Answer", callDeclineBtn:"Decline", callHang:"Hang up",
   incomingCall:"Incoming call…", calling:"Calling…", connecting:"Connecting…", callReadTr:"Read translation aloud", youSaid:"You said",
   callCtx:"Live phone call - short spoken sentence",
   vsub:"Video with subtitles", vsubSub2:"Your language subtitles for any video", vsubSub:"Pick a video from your phone (or open one sent in a chat). The app listens to the speech and writes subtitles in the language you choose. Tap a line to jump to it.",
@@ -110,7 +111,11 @@ S.en = {
   members:"{n} members", you:"You", error:"Something went wrong. Try again.", noChats:"No chats yet — press + to start",
   addContact:"Add contact", invite:"Invite", contacts:"Contacts", install:"Install the app",
   installSub:"Add to home screen for an icon like a regular app", loading:"Loading…",
-  helpHtml:`<h3>New in update 15</h3><ul>
+  helpHtml:`<h3>New in update 16</h3><ul>
+<li><b>📞 Calls connect on blocked networks too</b> — if the network blocks a direct connection, the call switches by itself to voice through the server within about 12 seconds, with a slight delay and with subtitles. Video needs a direct connection; without it the call continues as voice.</li>
+<li><b>Clearer calls</b> — the other side's voice is at full volume, and is lowered only while the translation is read aloud. Translations are read one after another, and the first word of a sentence is no longer cut off.</li>
+<li><b>Messages</b> — messages that arrived while the phone was asleep appear when you return. Text you started to write is kept when you move between chats.</li></ul>
+<h3>New in update 15</h3><ul>
 <li><b>✏️ Edit and 🗑️ delete for everyone</b> — tap a message you sent → "⋯ More": "Edit message" fixes it and the other side gets the corrected translation, marked "edited". "Delete for everyone" removes it for the other side too.</li>
 <li><b>📦 Archive</b> — long-press a chat in the list → "Move to archive". The chat leaves the list without being deleted. "Archive" at the top of the list shows them and lets you bring them back. The archive is kept on each device separately.</li>
 <li><b>📝 Dictation</b> — a new button next to the record button. Tap and speak: your words appear in the box as you talk, and another tap stops. It listens only to your language (the one you chose in the app), so it does not mix up languages. You can fix them and only then send. Unlike a voice message, this sends text, not a recording.</li></ul>
@@ -185,6 +190,7 @@ S.he = {
   correctSub:"תקן את המשפט של הצד השני ו/או הוסף הערה. שניכם תראו אותה.", correctText:"הנוסח המתוקן", noteLabel:"הערה (לא חובה)", removeCorr:"הסר תיקון",
   voiceCall:"שיחה קולית", callOut:"שיחה יוצאת", callIn:"שיחה נכנסת", callDeclined:"השיחה נדחתה", callNoAnswer:"אין מענה", callMissed:"שיחה שלא נענתה",
   callBusy:"אתה כבר בשיחה", callPeerBusy:"הצד השני נמצא בשיחה אחרת", callFailed:"השיחה לא הצליחה להתחבר (הרשת חוסמת). נסה דרך Wi‑Fi.",
+  callRelay:"קול דרך השרת - עיכוב קל", callNoVideo:"הרשת חוסמת וידאו - ממשיכים בקול", callLost:"השיחה התנתקה", callReconnect:"מתחבר מחדש…", callAnswerBtn:"ענה", callDeclineBtn:"דחה", callHang:"נתק",
   incomingCall:"שיחה נכנסת…", calling:"מתקשר…", connecting:"מתחבר…", callReadTr:"הקרא את התרגום בקול", youSaid:"אמרת",
   callCtx:"Live phone call - short spoken sentence",
   vsub:"סרטון עם כתוביות", vsubSub2:"כתוביות בשפה שלך לכל סרטון", vsubSub:"בחר סרטון מהטלפון (או פתח סרטון שנשלח בשיחה). האפליקציה מקשיבה לדיבור וכותבת כתוביות בשפה שתבחר. לחיצה על שורה קופצת אליה בסרטון.",
@@ -263,7 +269,11 @@ S.he = {
   members:"{n} משתתפים", you:"אתה", error:"משהו השתבש. נסה שוב.", noChats:"עדיין אין שיחות — לחץ + כדי להתחיל",
   addContact:"הוספת איש קשר", invite:"הזמנה", contacts:"אנשי קשר", install:"התקנת האפליקציה",
   installSub:"הוספה למסך הבית — אייקון כמו אפליקציה רגילה", loading:"טוען…",
-  helpHtml:`<h3>חדש בעדכון 15</h3><ul>
+  helpHtml:`<h3>חדש בעדכון 16</h3><ul>
+<li><b>📞 שיחות גם ברשת חסומה</b> — אם הרשת חוסמת חיבור ישיר, השיחה עוברת לבד תוך כ-12 שניות לקול דרך השרת, עם עיכוב קל ועם כתוביות. וידאו צריך חיבור ישיר; בלעדיו השיחה ממשיכה בקול.</li>
+<li><b>שיחה ברורה יותר</b> — שומעים את הצד השני בעוצמה מלאה, והקול שלו יורד רק בזמן שהתרגום מוקרא. התרגומים מוקראים אחד אחרי השני, והמילה הראשונה במשפט כבר לא נחתכת.</li>
+<li><b>הודעות</b> — הודעות שהגיעו כשהאפליקציה הייתה ברקע מופיעות כשחוזרים. טקסט שהתחלת לכתוב נשמר כשעוברים בין שיחות.</li></ul>
+<h3>חדש בעדכון 15</h3><ul>
 <li><b>✏️ עריכה ו-🗑️ מחיקה אצל כולם</b> — לוחצים על הודעה ששלחת ← "⋯ עוד": "עריכת ההודעה" מתקנת אותה, והצד השני מקבל את התרגום המתוקן עם סימון "נערך". "מחיקה אצל כולם" מוחקת אותה גם אצל הצד השני.</li>
 <li><b>📦 ארכיון</b> — לחיצה ארוכה על שיחה ברשימה ← "העברה לארכיון". השיחה נעלמת מהרשימה בלי להימחק. למעלה ברשימה מופיע "ארכיון" כדי לראות אותן ולהחזיר. הארכיון נשמר בכל מכשיר בנפרד.</li>
 <li><b>📝 מתמלל</b> — ליד כפתור ההקלטה יש כפתור חדש. לוחצים ומדברים: המילים נכתבות בתיבה תוך כדי דיבור, ולחיצה נוספת עוצרת. המתמלל מקשיב רק לשפה שלך (השפה שבחרת באפליקציה), כדי שלא יתבלבל עם שפה אחרת. אפשר לתקן אותו ורק אז לשלוח. שונה מהודעה קולית: כאן נשלח טקסט ולא הקלטה.</li></ul>
