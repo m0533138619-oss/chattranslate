@@ -646,7 +646,7 @@ function renderChat() {
     <button class="ib" id="cb">${ICON.back}</button>
     <div class="hdr" id="hdr">${avHtml(c, "av", "width:40px;height:40px;font-size:16px;border-radius:14px")}
     <div class="grow"><h1 style="font-size:17px">${esc(chatTitle(c))}</h1><div class="sub" id="csub"></div></div></div>
-    ${c.kind === "direct" ? `<button class="ib" id="cvid" title="${esc(T("videoCall"))}">🎥</button><button class="ib" id="ccall" title="${esc(T("voiceCall"))}">📞</button>` : ""}<button class="ib" id="cm">${ICON.menu}</button></div>
+    ${c.kind === "direct" ? `<button class="ib" id="cvid" title="${esc(T("videoCall"))}">🎥</button><button class="ib" id="ccall" title="${esc(T("voiceCall"))}">📞</button>` : c.kind === "group" ? `<button class="ib" id="gcall" title="${esc(T("groupCall"))}" aria-label="${esc(T("groupCall"))}">📞</button>` : ""}<button class="ib" id="cm">${ICON.menu}</button></div>
     ${st.searchOpen ? `<div class="searchbar"><input class="in" id="cq" placeholder="${esc(T("searchIn"))}" value="${esc(st.search)}"><button class="ib" id="cqx" style="color:var(--mut)">✕</button></div>` : ""}
     <div id="pin"></div><div id="sban"></div><div class="msgs" id="ms"></div>
     <div id="rbar"></div><div class="comp"><button class="ib" id="att">${ICON.clip}</button>
@@ -658,7 +658,7 @@ function renderChat() {
   bindSwipe($("#ms")); renderReplyBar();
   renderHeaderSub(); renderPin(); renderMsgs(true);
   $("#cb").onclick = () => history.back();
-  $("#cm").onclick = chatMenu; $("#ccall") && ($("#ccall").onclick = () => startCall(false)); $("#cvid") && ($("#cvid").onclick = () => startCall(true));
+  $("#cm").onclick = chatMenu; $("#ccall") && ($("#ccall").onclick = () => startCall(false)); $("#cvid") && ($("#cvid").onclick = () => startCall(true)); $("#gcall") && ($("#gcall").onclick = startGroupCall);
   const tx = $("#tx"), sd = $("#sd");
   tx.value = st.draft?.[c.id] || "";
   tx.oninput = () => { (st.draft ||= {})[c.id] = tx.value; tx.style.height = "auto"; tx.style.height = Math.min(tx.scrollHeight, 120) + "px";
@@ -1686,6 +1686,7 @@ const newAc = () => { try { const ac = new (window.AudioContext || window.webkit
 const fmtDur = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 function callLabel(m) { const r = callLabel0(m); return m.meta?.call?.video ? r.replace("📞", "🎥") : r; }
 function callLabel0(m) { const k = m.meta?.call || {}, out = m.sender_id === me.id;
+  if (k.group) return `📞 ${T("groupCall")}` + (groupCallOpen(m) ? " · " + T("groupCallOpen") : k.st === "done" ? " · " + fmtDur(k.dur || 0) : "");
   if (k.st === "done") return `📞 ${T(out ? "callOut" : "callIn")} · ${fmtDur(k.dur || 0)}`;
   if (k.st === "declined") return `📞 ${T("callDeclined")}`;
   if (k.st === "missed" || k.st === "ring") return `📞 ${T(out ? "callNoAnswer" : "callMissed")}`;
@@ -1695,6 +1696,7 @@ function onRing(d) {
   if (d.t !== "ring" || !d.callId || endedCalls.has(d.callId)) return;
   if (call) { if (call.id !== d.callId) { endedCalls.add(d.callId); const ch = B.callCh("call-" + d.callId, () => {}); ch.send({ t: "busy" }); setTimeout(() => ch.close(), 3000); } return; }
   const k = call = { id: d.callId, incoming: true, video: !!d.video, peer: { id: d.from, name: d.name, lang: d.lang }, chatId: d.chatId, caps: [], state: "ringing", tts: !d.video };
+  if (d.group) { k.group = true; k.video = false; k.title = d.title; k.members = new Map([[d.from, { name: d.name, lang: d.lang, t: Date.now() }]]); }
   k.ch = B.callCh("call-" + d.callId, onSig); ringTone(true); vibrate([400, 200, 400, 200, 400]); renderCall(); ringNotify(k);
   k.noAns = setTimeout(() => { if (call === k && k.state === "ringing") endCall(false, true); }, CALL_T.ring);
 }
@@ -1702,7 +1704,7 @@ function onRing(d) {
 async function ringNotify(k) {
   if (!document.hidden || !("Notification" in window) || Notification.permission !== "granted") return;
   try { const reg = await navigator.serviceWorker?.getRegistration(); if (call !== k) return;
-    await reg?.showNotification("📞 " + (k.peer.name || ""), { body: T(k.video ? "incomingVideo" : "incomingCall"), icon: "icon-192.png", tag: "call-" + k.id, requireInteraction: true, data: { call: 1 } }); } catch {}
+    await reg?.showNotification("📞 " + (k.peer.name || ""), { body: k.group ? T("incomingGroup") + " " + (k.title || "") : T(k.video ? "incomingVideo" : "incomingCall"), icon: "icon-192.png", tag: "call-" + k.id, requireInteraction: true, data: { call: 1 } }); } catch {}
 }
 const callMedia = video => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: video ? { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } } : false });
 // פותח מיקרופון (ומצלמה) לשיחה. מחזיר false אם השיחה נגמרה בזמן שחיכינו לאישור
@@ -1747,8 +1749,9 @@ async function restartIce(k) { if (call !== k || k.relay || !k.pc) return;
 function armRelay(k) { if (!k.relayT) k.relayT = setTimeout(() => goRelay(k, true), CALL_T.connect); }
 function attachRemote(k) { if (!k.remote) return; for (const el of [$("#callau"), $("#callrv")]) if (el && el.srcObject !== k.remote) { el.srcObject = k.remote; el.play().catch(() => {}); } callVol(k); }
 async function onSig(d) {
-  const k = call; if (!k) return; k.heard = Date.now();
+  const k = call; if (!k) return; k.heard = Date.now(); if (k.group) return onGroupSig(k, d);
   try {
+    if (d.t === "spk") { setWait(k, "peer", d.on, k.peer.name); return; }
     if (d.t === "accept") {
       if (k.incoming) { if (k.state === "ringing") endCall(false, true); return; } // ענו ממכשיר אחר שלי
       if (k.pc) { if (k.pc.localDescription && !k.pc.remoteDescription) k.ch.send({ t: "offer", sdp: k.pc.localDescription.toJSON() }); return; }
@@ -1770,13 +1773,15 @@ async function onSig(d) {
 async function acceptCall() {
   const k = call; if (!k || k.state !== "ringing") return; k.ac = newAc(); ringTone(false); vibrate(0); clearTimeout(k.noAns); k.state = "connecting"; renderCall();
   if (!await openCallMedia(k)) return;
+  if (k.group) { keepAwake(k); return goGroup(k); }
   renderCall(); keepAwake(k); newPc(k); armRelay(k);
   const send = () => k.ch.send({ t: "accept", lang: me.lang }); send();
   k.accT = setInterval(() => { if (call !== k || k.relay || k.pc?.remoteDescription) return clearInterval(k.accT); send(); }, 2500);
 }
-function declineCall() { if (!call) return; call.ch?.send({ t: "decline" }); endCall(false); }
+function declineCall() { if (!call) return; if (call.group) return endCall(false, true); call.ch?.send({ t: "decline" }); endCall(false); }
 function callConnected() {
   const k = call; if (!k || k.t0) return; k.t0 = Date.now(); k.state = "live"; ringTone(false); renderCall();
+  k.spkT = setInterval(() => speakSignal(k), 200);
   k.tick = setInterval(() => { const el = $("#calltm"); if (el && call === k) el.textContent = fmtDur((Date.now() - k.t0) / 1000); callVol(k); }, 300);
   startVad(k);
 }
@@ -1788,7 +1793,7 @@ function goRelay(k, tell) {
   if (k.video) { k.video = false; k.stream.getVideoTracks().forEach(t => { t.stop(); k.stream.removeTrack(t); }); k.tts = true; toast(T("callNoVideo"), 4000); }
   k.ac ||= newAc(); if (k.ac) { k.ac.resume?.().catch?.(() => {}); k.out = k.ac.createMediaStreamDestination(); k.remote = k.out.stream; k.playAt = 0; }
   k.heard = Date.now();
-  k.hb = setInterval(() => { if (call !== k) return clearInterval(k.hb); k.ch.send({ t: "hb" }); if (Date.now() - k.heard > CALL_T.lost) { toast(T("callLost"), 4000); endCall(true); } }, 5000);
+  k.hb = setInterval(() => { if (call !== k) return clearInterval(k.hb); if (k.group) return groupBeat(k); k.ch.send({ t: "hb" }); if (Date.now() - k.heard > CALL_T.lost) { toast(T("callLost"), 4000); endCall(true); } }, 5000);
   if (k.t0) renderCall(); else callConnected();
 }
 const RELAY_RATE = 8000, RELAY_LEN = 2560; // 320 אלפיות שנייה בכל חבילה
@@ -1801,14 +1806,14 @@ function relaySend(k, pcm16, speaking) { // pcm16 = 16kHz
   for (let i = 0; i + 1 < pcm16.length; i += 2) { b.d[b.n++] = muEnc((pcm16[i] + pcm16[i + 1]) / 2);
     if (b.n < RELAY_LEN) continue;
     const pack = btoa(String.fromCharCode(...b.d)); b.n = 0;
-    if (b.voice) { if (!b.hold && b.prev) k.ch.send({ t: "au", a: b.prev }); b.hold = 3; } // כולל רגע לפני תחילת הדיבור
-    if (b.hold > 0) { b.hold--; k.ch.send({ t: "au", a: pack }); b.prev = null; } else b.prev = pack; // שקט — לא שולחים
+    if (b.voice) { if (!b.hold && b.prev) k.ch.send({ t: "au", u: me.id, a: b.prev }); b.hold = 3; } // כולל רגע לפני תחילת הדיבור
+    if (b.hold > 0) { b.hold--; k.ch.send({ t: "au", u: me.id, a: pack }); b.prev = null; } else b.prev = pack; // שקט — לא שולחים
     b.voice = speaking; }
 }
 function playRelay(k, d) {
   if (!k.out || !d.a) return; const s = atob(d.a), buf = k.ac.createBuffer(1, s.length, RELAY_RATE), ch = buf.getChannelData(0); for (let i = 0; i < s.length; i++) ch[i] = muDec(s.charCodeAt(i));
-  const now = k.ac.currentTime; if (k.playAt < now + .02) k.playAt = now + .25; if (k.playAt > now + 2.5) return; // פיגור גדול — מדלגים כדי להדביק
-  const n = k.ac.createBufferSource(); n.buffer = buf; n.connect(k.out); n.start(k.playAt); k.playAt += buf.duration; k.played = (k.played || 0) + 1;
+  const now = k.ac.currentTime, P = k.playFrom ||= {}, u = d.u || "p"; if (!(P[u] >= now + .02)) P[u] = now + .25; if (P[u] > now + 2.5) return; // פיגור גדול — מדלגים כדי להדביק
+  const n = k.ac.createBufferSource(); n.buffer = buf; n.connect(k.out); n.start(P[u]); P[u] += buf.duration; k.played = (k.played || 0) + 1;
 }
 // ----- הקראת התרגום בזמן השיחה: בתור, בלי לקטוע, ועם הנמכת הקול המקורי -----
 function sayInCall(k, text) { (k.said ||= []).push({ t: Date.now(), text }); k.said = k.said.slice(-6); speak(text, me.lang, !(window.speechSynthesis?.speaking && window.speechSynthesis.pending)); callVol(k); }
@@ -1819,17 +1824,17 @@ function isTtsEcho(k, text) { const w = s => String(s).toLowerCase().split(/[^\p
 async function keepAwake(k) { try { if (call === k && !k.wl && !document.hidden) { const w = await navigator.wakeLock?.request("screen"); if (!w) return; if (call !== k) return w.release(); k.wl = w; w.addEventListener("release", () => { k.wl = null; }); } } catch {} }
 document.addEventListener("visibilitychange", () => { if (call && !document.hidden) { if (call.stream) keepAwake(call); call.ac?.resume?.().catch?.(() => {}); attachRemote(call); } });
 addEventListener("pagehide", e => { if (call && !e.persisted) endCall(true); });
-function saveCallMsg(k) { const meta = { ...(k.msg.meta || {}), call: { id: k.id, video: !!k.msg.meta?.call?.video, ...k.result } };
+function saveCallMsg(k) { const meta = { ...(k.msg.meta || {}), call: { id: k.id, video: !!k.msg.meta?.call?.video, ...(k.group ? { group: true } : {}), ...k.result } };
   k.msg.meta = meta; B.updateMessage(k.msg.id, { meta }).catch(() => {}); if (view === "chat") renderMsgs(); }
 function endCall(notify, silent, stOverride) {
   const k = call; if (!k) return; call = null; endedCalls.add(k.id);
-  if (notify) k.ch?.send({ t: "bye" });
-  [k.ringT, k.tick, k.hb, k.accT].forEach(clearInterval); [k.noAns, k.relayT, k.restartT].forEach(clearTimeout); ringTone(false); vibrate(0);
+  if (k.group) { if (k.t0) k.ch?.send({ t: "leave", u: me.id }); else if (!k.incoming) k.ch?.send({ t: "cancel" }); } else if (notify) k.ch?.send({ t: "bye" });
+  [k.spkT, k.ringT, k.tick, k.hb, k.accT].forEach(clearInterval); [k.noAns, k.relayT, k.restartT].forEach(clearTimeout); ringTone(false); vibrate(0);
   { const x = k.sr; k.sr = null; try { x?.abort(); } catch {} } try { k.vad?.stop(); } catch {}
   try { k.pc?.close(); } catch {}
   k.boost?.stop(); for (const x of [k.stream, k.mic]) x?.getTracks().forEach(t => t.stop()); k.ac?.close?.().catch?.(() => {}); k.wl?.release?.().catch?.(() => {});
   navigator.serviceWorker?.getRegistration().then(r => r?.getNotifications({ tag: "call-" + k.id })).then(l => l?.forEach(n => n.close())).catch(() => {});
-  setTimeout(() => { k.ch?.close(); k.ringOut?.close(); }, 1500);
+  setTimeout(() => { k.ch?.close(); k.ringOut?.close(); k.ringOuts?.forEach(c => c.close()); }, 1500);
   k.result = { st: stOverride || (k.t0 ? "done" : "missed"), dur: k.t0 ? Math.round((Date.now() - k.t0) / 1000) : 0 };
   if (k.msg) saveCallMsg(k);
   if (k.caps.length && k.chatId) ls.set("calllog_" + k.chatId, k.caps.slice(-200));
@@ -1838,8 +1843,8 @@ function endCall(notify, silent, stOverride) {
 // זיהוי דיבור בצד שלי → קטע קול → תמלול ותרגום → שליחה לצד השני ככתובית
 function startVad(k) {
   k.ac ||= newAc(); if (!k.ac || !k.stream) return; k.chain = Promise.resolve(); startCallSr(k);
-  k.vad = speechCapture(k.stream, { ac: k.ac, isPaused: () => k.muted, silence: 480, maxMs: 6500, onSeg: b => k.sr ? srWatch(k, b) : sendSeg(b, k),
-    onRaw: (pcm, loud) => { relaySend(k, pcm, loud && !k.muted); const el = $("#callme"); if (el && el.classList.contains("talk") !== loud) el.classList.toggle("talk", loud); } });
+  k.vad = speechCapture(k.stream, { ac: k.ac, isPaused: () => k.muted, silence: 480, maxMs: 6500, onSeg: b => { if (k.sr) { k.due = Date.now() + 3500; srWatch(k, b); } else sendSeg(b, k); },
+    onRaw: (pcm, loud) => { k.loudN = loud ? (k.loudN || 0) + 1 : Math.max(0, (k.loudN || 0) - .5); if (loud && k.loudN >= 2) k.loudAt = Date.now(); relaySend(k, pcm, loud && !k.muted); const el = $("#callme"); if (el && el.classList.contains("talk") !== loud) el.classList.toggle("talk", loud); } });
 }
 // במחשב: זיהוי הדיבור של הדפדפן כותב תוך כדי דיבור, ורק הטקסט נשלח לתרגום — מהיר בהרבה מהקלטה ושליחה.
 // בטלפון זה תופס את המיקרופון והצד השני מפסיק לשמוע, לכן שם ממשיכים עם הקלטת קטעים.
@@ -1858,41 +1863,97 @@ function startCallSr(k) {
 }
 // הזיהוי של הדפדפן שותק בזמן שדיברו? שולחים את ההקלטה לשרת, ואחרי פעמיים עוברים לשרת לגמרי
 function srWatch(k, b) { const t = Date.now(); setTimeout(() => { if (call !== k || (k.sr && k.srAt > t - 3000)) return; if (++k.srMiss >= 2 && k.sr) { const x = k.sr; k.sr = null; try { x.abort(); } catch {} } sendSeg(b, k); }, 1200); }
-const callHist = k => k.caps.filter(c => c.o && c.o !== "…" && !c.live && !c.bad).slice(-4).map(c => ({ who: c.who === "me" ? me.name : k.peer.name, text: c.o }));
+const callHist = k => k.caps.filter(c => c.o && c.o !== "…" && !c.live && !c.bad).slice(-4).map(c => ({ who: c.who === "me" ? me.name : (c.name || k.peer.name), text: c.o }));
 const within = (p, ms) => Promise.race([p, sleep(ms).then(() => { throw new Error("slow"); })]);
 async function callAi(k, action, body, ms) { try { return await within(B.ai(action, body), ms); } catch (e) { console.error(e); if (call !== k) throw e; return within(B.ai(action, body), ms); } }
 // שומר על סדר המשפטים, אבל משפט שנתקע לא מעכב את הבאים אחריו
 function inOrder(k, work, done) { const before = k.chain; work.catch(() => {}); k.chain = (async () => { await Promise.race([before, sleep(2000)]); const main = work.then(done, done.bind(null, null)); await Promise.race([main, sleep(4000)]); })(); }
+const callLangs = k => k.group ? [...new Set([...k.members.values()].map(m => m.lang))].filter(l => l && l !== me.lang) : [k.peer.lang].filter(l => l !== me.lang);
+// שולח את הכתובית לכולם. trs = התרגום לכל שפה שיש בשיחה
+function sendCap(k, id, o, src, trs, t0) { const own = k.group ? Object.values(trs)[0] : trs[k.peer.lang] || o; updCap(id, { o, tr: own, wait: false, ms: Date.now() - t0 }); k.due = 0;
+  k.ch?.send(k.group ? { t: "cap", u: me.id, name: me.name, o, lang: src, trs } : { t: "cap", o, tr: own }); }
 function sendText(id, o, k) {
-  const t0 = Date.now(), same = k.peer.lang === me.lang; updCap(id, { o, live: false });
-  const work = same ? Promise.resolve({ translations: {} }) : callAi(k, "translate", { text: o, src_hint: me.lang, targets: [k.peer.lang], context: T("callCtx"), history: callHist(k) }, 8000);
-  inOrder(k, work, r => { if (call !== k) return; const tr = same ? o : r?.translations?.[k.peer.lang]; if (!tr) return updCap(id, { bad: true, tr: "⚠️ " + T("trFailed") });
-    updCap(id, { tr, ms: Date.now() - t0 }); k.ch?.send({ t: "cap", o, tr }); });
+  const t0 = Date.now(), langs = callLangs(k); updCap(id, { o, live: false, wait: true });
+  const work = !langs.length ? Promise.resolve({ translations: {} }) : callAi(k, "translate", { text: o, src_hint: me.lang, targets: langs, context: T("callCtx"), history: callHist(k) }, 8000);
+  inOrder(k, work, r => { if (call !== k) return; const trs = r?.translations || {}; if (langs.length && !langs.some(l => trs[l])) { if (k.group) k.ch?.send({ t: "cap", u: me.id, name: me.name, o, lang: me.lang, trs: {} }); return updCap(id, { bad: true, wait: false, tr: "⚠️ " + T("trFailed") }); }
+    sendCap(k, id, o, me.lang, trs, t0); });
 }
 async function sendSeg(blob, k) {
-  if (call !== k) return; const id = rid(), t0 = Date.now(); addCap({ id, who: "me", o: "…" });
-  const hist = callHist(k), work = audioForAi(blob).then(a => callAi(k, "voice", { ...a, targets: [k.peer.lang], src_hint: me.lang, context: T("callCtx"), history: hist }, 12000));
-  inOrder(k, work, r => { if (call !== k) return; if (!r) return updCap(id, { bad: true, o: "⚠️ " + T("txFailed") }); const o = (r.transcript || "").trim(); if (!o || isTtsEcho(k, o)) return dropCap(id);
-    const tr = k.peer.lang === (r.src_lang || me.lang) ? o : (r.translations?.[k.peer.lang] || o);
-    updCap(id, { o, tr, ms: Date.now() - t0 }); k.ch?.send({ t: "cap", o, tr }); });
+  if (call !== k) return; const id = rid(), t0 = Date.now(); addCap({ id, who: "me", o: "…", wait: true });
+  const hist = callHist(k), langs = k.group ? callLangs(k) : [k.peer.lang], work = audioForAi(blob).then(a => callAi(k, "voice", { ...a, targets: langs, src_hint: me.lang, context: T("callCtx"), history: hist }, 12000));
+  inOrder(k, work, r => { if (call !== k) return; if (!r) return updCap(id, { bad: true, wait: false, o: "⚠️ " + T("txFailed") }); const o = (r.transcript || "").trim(); if (!o || isTtsEcho(k, o)) return dropCap(id);
+    const src = r.src_lang || me.lang, trs = { ...(r.translations || {}) }; if (!k.group && k.peer.lang === src) trs[src] = o; sendCap(k, id, o, src, trs, t0); });
+}
+// ===== "חכה, פלוני מדבר…" — מופיע אצל כל השאר מרגע שמתחילים לדבר ועד שהתרגום מגיע =====
+const WAIT_TXT = { he: "חכה, {name} מדבר…", en: "Wait, {name} is speaking…", ru: "Подождите, говорит {name}…", uk: "Зачекайте, говорить {name}…", ar: "انتظر، {name} يتحدث…", th: "รอสักครู่ {name} กำลังพูด…", es: "Espera, {name} está hablando…", fr: "Attendez, {name} parle…", de: "Bitte warten, {name} spricht…", it: "Aspetta, {name} sta parlando…", pt: "Espere, {name} está falando…", pl: "Poczekaj, {name} mówi…", ro: "Așteaptă, {name} vorbește…", tr: "Bekleyin, {name} konuşuyor…", nl: "Wacht, {name} is aan het praten…", zh: "请稍等，{name} 正在说话…", ja: "お待ちください、{name} さんが話しています…", ko: "잠시만요, {name} 님이 말하고 있습니다…", hi: "रुकिए, {name} बोल रहे हैं…", vi: "Vui lòng chờ, {name} đang nói…", id: "Tunggu, {name} sedang berbicara…", fa: "صبر کنید، {name} در حال صحبت است…" };
+const waitText = name => { const t = WAIT_TXT[me.lang] || T("callWait"); return (t.includes("{name}") ? t : S.en.callWait).replace("{name}", () => name || "…"); };
+function speakSignal(k) { if (call !== k) return; const now = Date.now();
+  const on = !k.muted && (now - (k.loudAt || 0) < 700 || now < (k.due || 0) || k.caps.some(c => c.who === "me" && (c.wait || c.live) && now - (c.at || c.t) < 26000));
+  if (on !== !!k.spkOn || (on && now - k.spkSent > 2500)) { k.spkOn = on; k.spkSent = now; k.ch?.send({ t: "spk", on, u: me.id, name: me.name }); }
+  if (k.waits) { let ch = false; for (const [u, w] of k.waits) if (now - w.t > 8000) { k.waits.delete(u); ch = true; } if (ch) drawWait(); } }
+function setWait(k, u, on, name) { k.waits ||= new Map(); if (on) k.waits.set(u, { name, t: Date.now() }); else k.waits.delete(u); drawWait(); }
+function drawWait() { const el = $("#callwait"); if (!el || !call) return; const n = [...(call.waits?.values() || [])].map(w => w.name).filter(Boolean); el.hidden = !n.length; const t = n.length ? n.map(waitText).join("\n") : ""; const sp = el.querySelector("span"); if (sp.textContent !== t) sp.textContent = t; }
+// ===== שיחת ועידה בקבוצה: כולם באותו ערוץ, הקול עובר דרך השרת, וכל אחד מקבל כתוביות בשפה שלו =====
+const groupCallOpen = m => m.meta?.call?.group && m.meta.call.st === "ring" && Date.now() - new Date(m.created_at) < 3 * 36e5;
+const memberName = (k, u, name) => { const c = chats.find(x => x.id === k.chatId), m = c?.members?.find(x => x.user_id === u); return m ? nameOf(m) : name || "?"; };
+function setMember(k, d) { if (!d.u || d.u === me.id) return; const is = k.members.has(d.u); k.members.set(d.u, { name: d.name || k.members.get(d.u)?.name, lang: d.lang || k.members.get(d.u)?.lang || "en", t: Date.now() }); if (!is && k.t0) toast("👋 " + memberName(k, d.u, d.name)); if (!is) drawMembers(); }
+function dropMember(k, u) { if (!k.members.delete(u)) return; setWait(k, u, false); drawMembers(); if (k.t0 && !k.members.size) { toast(T("callLost")); endCall(false); } }
+function drawMembers() { const el = $("#callmem"), k = call; if (!el || !k?.group) return; el.innerHTML = [...k.members].map(([u, m]) => `<span>${esc(memberName(k, u, m.name))} · ${esc(langName(m.lang))}</span>`).join(""); }
+const groupHello = (k, t) => k.ch.send({ t, u: me.id, name: me.name, lang: me.lang });
+function groupBeat(k) { groupHello(k, "hb"); for (const [u, m] of [...k.members]) if (Date.now() - m.t > CALL_T.lost && call === k) dropMember(k, u); }
+function goGroup(k) { k.state = "connecting"; goRelay(k, false); groupHello(k, "join"); }
+async function startGroupCall() {
+  const c = cur; if (!c || c.kind !== "group") return; if (call) return toast(T("callBusy")); if (DEMO) return toast(T("groupCall"));
+  const ac = newAc(), open = msgs.slice().reverse().find(m => groupCallOpen(m) && m.sender_id !== me.id);
+  const k = call = { id: open ? open.meta.call.id : rid(), group: true, title: chatTitle(c), incoming: !!open, video: false, peer: { id: c.id, name: chatTitle(c), lang: me.lang }, members: new Map(), chatId: c.id, caps: [], state: open ? "connecting" : "calling", tts: true, ac };
+  endedCalls.delete(k.id); renderCall(); if (!await openCallMedia(k)) return; keepAwake(k); k.ch = B.callCh("call-" + k.id, onSig);
+  if (open) { // מצטרפים לשיחה שכבר מתקיימת. אם כבר אין בה אף אחד — פותחים חדשה
+    groupHello(k, "join"); k.noAns = setTimeout(() => { if (call === k && !k.t0) { endCall(false, true); open.meta = { ...open.meta, call: { ...open.meta.call, st: "done" } }; startGroupCall(); } }, 5000); return; }
+  k.ringOuts = others(c).map(o => B.callCh("ring-" + o.user_id, () => {}));
+  const send = () => { if (call === k) k.ringOuts.forEach((ch, i) => { if (!k.members.has(others(c)[i].user_id)) ch.send({ t: "ring", group: true, title: k.title, callId: k.id, from: me.id, name: me.name, lang: me.lang, chatId: c.id }); }); };
+  send(); k.ringT = setInterval(send, 2500); setTimeout(() => clearInterval(k.ringT), CALL_T.ring); ringTone(true, true);
+  k.noAns = setTimeout(() => { if (call === k && !k.t0) { toast(T("callNoAnswer")); endCall(true, false, "missed"); } }, CALL_T.ring);
+  try { const m = await B.sendMessage({ chat_id: c.id, kind: "text", text: "📞", src_lang: me.lang, translations: {}, meta: { call: { id: k.id, st: "ring", group: true } } }); k.msg = m; addMsg(m); if (call !== k) saveCallMsg(k); } catch (e) { console.error(e); }
+}
+function onGroupSig(k, d) {
+  try {
+    if (d.t === "cancel") { if (k.state === "ringing") endCall(false, true); return; }
+    if (d.u === me.id) { if (d.t === "join" && k.state === "ringing") endCall(false, true); return; } // עניתי ממכשיר אחר
+    if (d.t === "leave") { if (k.state === "ringing") { k.members.delete(d.u); return; } return dropMember(k, d.u); }
+    if (!["join", "here", "hb"].includes(d.t) && k.members.has(d.u)) k.members.get(d.u).t = Date.now();
+    if (["join", "here", "hb"].includes(d.t)) { setMember(k, d); if (k.state === "ringing") return;
+      if (d.t === "join") groupHello(k, "here");
+      if (!k.t0 && k.stream) { clearTimeout(k.noAns); goRelay(k, false); } return; }
+    if (k.state === "ringing") return;
+    if (d.t === "au") return playRelay(k, d);
+    if (d.t === "spk") return setWait(k, d.u, d.on, memberName(k, d.u, d.name));
+    if (d.t === "cap") return groupCap(k, d);
+  } catch (e) { console.error(e); }
+}
+async function groupCap(k, d) {
+  const name = memberName(k, d.u, d.name), same = d.lang === me.lang; let tr = same ? d.o : d.trs?.[me.lang];
+  if (!tr) { const id = rid(); addCap({ id, who: "them", u: d.u, name, o: d.o, tr: "…" }); // מישהו הצטרף בדיוק עכשיו והשפה שלו עוד לא נכללה
+    try { tr = (await callAi(k, "translate", { text: d.o, src_hint: d.lang, targets: [me.lang], context: T("callCtx") }, 8000))?.translations?.[me.lang]; } catch {} if (call !== k) return; updCap(id, { tr: tr || d.o }); }
+  else addCap({ who: "them", u: d.u, name, o: d.o, tr });
+  if (k.tts && tr && !same) sayInCall(k, tr);
 }
 function addCap(c) { if (!call) return; call.caps.push({ t: Date.now(), ...c }); drawCaps(); }
-function updCap(id, p) { const c = call?.caps.find(x => x.id === id); if (c) { Object.assign(c, p); drawCaps(); } }
+function updCap(id, p) { const c = call?.caps.find(x => x.id === id); if (c) { Object.assign(c, p, { at: Date.now() }); drawCaps(); } }
 function dropCap(id) { if (!call) return; call.caps = call.caps.filter(x => x.id !== id); drawCaps(); }
 function drawCaps() { const box = $("#callcaps"); if (!box || !call) return;
   box.innerHTML = call.caps.slice(-30).map(c => c.who === "me"
     ? `<div class="cap me"><small>${esc(T("youSaid"))}${c.ms ? ` · ⏱ ${(c.ms / 1000).toFixed(1)}` : ""}</small>${esc(c.o || "")}${c.tr && c.tr !== c.o ? `<i>→ ${esc(c.tr)}</i>` : ""}</div>`
-    : `<div class="cap them"><b>${esc(c.tr || c.o || "")}</b>${c.o && c.tr !== c.o ? `<i>${esc(c.o)}</i>` : ""}<button class="ib sm" data-say="${esc(c.tr || c.o || "")}">🔊</button></div>`).join("");
+    : `<div class="cap them">${c.name ? `<small class="capn">${esc(c.name)}</small>` : ""}<b>${esc(c.tr || c.o || "")}</b>${c.o && c.tr !== c.o ? `<i>${esc(c.o)}</i>` : ""}<button class="ib sm" data-say="${esc(c.tr || c.o || "")}">🔊</button></div>`).join("");
   box.scrollTop = box.scrollHeight; }
 function renderCall() {
   if (!call) return; let o = $("#callov"); if (!o) { o = document.createElement("div"); o.id = "callov"; o.className = "callov"; document.body.appendChild(o); }
   const k = call, ring = k.incoming && k.state === "ringing";
-  const stx = { ringing: T(k.video ? "incomingVideo" : "incomingCall"), calling: T("calling"), connecting: T("connecting"), live: "" }[k.state] || "";
+  const stx = { ringing: T(k.group ? "incomingGroup" : k.video ? "incomingVideo" : "incomingCall"), calling: T("calling"), connecting: T("connecting"), live: "" }[k.state] || "";
   o.classList.toggle("vid", !!k.video);
   o.innerHTML = `<audio id="callau" autoplay playsinline></audio>${k.video ? `<video id="callrv" autoplay playsinline muted></video><video id="calllv" autoplay playsinline muted ${k.camOff || !k.stream ? "hidden" : ""}></video>` : ""}
-    <div class="callhd"><div class="av big">${esc((k.peer.name || "?").trim()[0] || "?")}</div><h2>${esc(k.peer.name || "")}</h2>
-      <div class="callst">${k.state === "live" ? `<b id="calltm">0:00</b> · ` : ""}${esc(k.weak ? T("callReconnect") : stx)} 🌐 ${esc(langName(k.peer.lang))}</div>${k.relay ? `<div class="callst" style="font-size:13px">☁️ ${esc(T("callRelay"))}</div>` : ""}</div>
-    ${k.state === "live" || k.state === "connecting" ? `<div class="callcaps" id="callcaps"></div>
+    <div class="callhd"><div class="av big">${k.group ? "👥" : esc((k.peer.name || "?").trim()[0] || "?")}</div><h2>${esc((k.group ? k.title : k.peer.name) || "")}</h2>
+      <div class="callst">${k.state === "live" ? `<b id="calltm">0:00</b> · ` : ""}${esc(k.weak ? T("callReconnect") : stx)} ${k.group ? (ring ? esc(k.peer.name || "") : "") : "🌐 " + esc(langName(k.peer.lang))}</div>${k.group ? `<div class="callmem" id="callmem"></div>` : k.relay ? `<div class="callst" style="font-size:13px">☁️ ${esc(T("callRelay"))}</div>` : ""}</div>
+    ${k.state === "live" || k.state === "connecting" ? `<div class="callcaps" id="callcaps"></div><div class="callwait" id="callwait" role="status" aria-live="polite" hidden><i></i><span dir="auto"></span></div>
       <div class="callopt"><label><input type="checkbox" id="calltts" ${k.tts ? "checked" : ""}> 🔊 ${esc(T("callReadTr"))}</label><span id="callme" class="callme">🎙️</span></div>` : `<div class="grow"></div>`}
     <div class="callbtns">${ring ? `<button class="cb no" id="cdec" aria-label="${esc(T("callDeclineBtn"))}">📞</button><button class="cb yes" id="cacc" aria-label="${esc(T("callAnswerBtn"))}">📞</button>`
       : `<button class="cb ${k.muted ? "on" : ""}" id="cmute">${k.muted ? "🔇" : "🎙️"}</button>${k.video ? `<button class="cb ${k.camOff ? "on" : ""}" id="ccam">${k.camOff ? "🚫" : "📷"}</button><button class="cb" id="cflip">🔄</button>` : ""}<button class="cb no" id="chang" aria-label="${esc(T("callHang"))}">📞</button>`}</div>`;
@@ -1908,7 +1969,7 @@ function renderCall() {
   $("#cmute") && ($("#cmute").onclick = () => { k.muted = !k.muted; k.stream?.getAudioTracks().forEach(t => t.enabled = !k.muted); renderCall(); });
   $("#calltts") && ($("#calltts").onchange = e => { k.tts = e.target.checked; if (!k.tts) window.speechSynthesis?.cancel?.(); callVol(k); });
   o.onclick = e => { const b = e.target.closest("[data-say]"); if (b) speak(b.dataset.say, me.lang); };
-  drawCaps();
+  drawCaps(); drawWait(); drawMembers();
 }
 let ringAc = null, ringIv = null;
 function ringTone(on, back) { clearInterval(ringIv); ringIv = null; if (ringAc) { ringAc.close?.(); ringAc = null; } if (!on) return;

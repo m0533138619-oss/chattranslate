@@ -32,6 +32,7 @@ S.en = {
   correctSub:"Fix the other person's sentence and/or add a note. Both of you will see it.", correctText:"Corrected text", noteLabel:"Note (optional)", removeCorr:"Remove correction",
   voiceCall:"Voice call", callOut:"Outgoing call", callIn:"Incoming call", callDeclined:"Call declined", callNoAnswer:"No answer", callMissed:"Missed call",
   callBusy:"You're already in a call", callPeerBusy:"The other side is in another call", callFailed:"The call couldn't connect (network blocked). Try Wi-Fi.",
+  callWait:"Wait, {name} is speaking…", groupCall:"Conference call", groupCallOpen:"in progress - tap 📞 above to join", incomingGroup:"Incoming conference call…",
   callRelay:"Voice through the server (slight delay)", callNoVideo:"This network blocks video - continuing with voice", callLost:"The call was disconnected", callReconnect:"Reconnecting…", callAnswerBtn:"Answer", callDeclineBtn:"Decline", callHang:"Hang up",
   incomingCall:"Incoming call…", calling:"Calling…", connecting:"Connecting…", callReadTr:"Read translation aloud", youSaid:"You said",
   callCtx:"Live phone call - short spoken sentence",
@@ -111,7 +112,10 @@ S.en = {
   members:"{n} members", you:"You", error:"Something went wrong. Try again.", noChats:"No chats yet — press + to start",
   addContact:"Add contact", invite:"Invite", contacts:"Contacts", install:"Install the app",
   installSub:"Add to home screen for an icon like a regular app", loading:"Loading…",
-  helpHtml:`<h3>New in update 17</h3><ul>
+  helpHtml:`<h3>New in update 18</h3><ul>
+<li><b>⏳ "Wait, … is speaking"</b> — in a call, from the moment one side starts to talk until the translation arrives, everyone else sees his name and a request to wait, each in his own language.</li>
+<li><b>👥 Conference call</b> — in a group tap 📞. Everyone's phone rings, and each one hears the voices and gets subtitles in his own language, with the speaker's name. Whoever missed the ring can open the group and tap 📞 to join. Voice only, best for small groups.</li></ul>
+<h3>New in update 17</h3><ul>
 <li><b>⚡ Faster call subtitles</b> — on a computer your words are written as you speak. On a phone, shorter pieces are sent, and one stuck sentence no longer delays the next. Next to each sentence, ⏱ shows how many seconds the translation took.</li>
 <li><b>🎤 Quiet speech is heard</b> — voice messages, dictation, face to face, calls and lectures raise a weak voice automatically. While you record a voice message, a moving bar shows that you are being heard. If it does not move, check the microphone. Older recordings stay as they were.</li></ul>
 <h3>New in update 16</h3><ul>
@@ -193,6 +197,7 @@ S.he = {
   correctSub:"תקן את המשפט של הצד השני ו/או הוסף הערה. שניכם תראו אותה.", correctText:"הנוסח המתוקן", noteLabel:"הערה (לא חובה)", removeCorr:"הסר תיקון",
   voiceCall:"שיחה קולית", callOut:"שיחה יוצאת", callIn:"שיחה נכנסת", callDeclined:"השיחה נדחתה", callNoAnswer:"אין מענה", callMissed:"שיחה שלא נענתה",
   callBusy:"אתה כבר בשיחה", callPeerBusy:"הצד השני נמצא בשיחה אחרת", callFailed:"השיחה לא הצליחה להתחבר (הרשת חוסמת). נסה דרך Wi‑Fi.",
+  callWait:"חכה, {name} מדבר…", groupCall:"שיחת ועידה", groupCallOpen:"מתקיימת עכשיו - לחץ 📞 למעלה כדי להצטרף", incomingGroup:"שיחת ועידה נכנסת…",
   callRelay:"קול דרך השרת - עיכוב קל", callNoVideo:"הרשת חוסמת וידאו - ממשיכים בקול", callLost:"השיחה התנתקה", callReconnect:"מתחבר מחדש…", callAnswerBtn:"ענה", callDeclineBtn:"דחה", callHang:"נתק",
   incomingCall:"שיחה נכנסת…", calling:"מתקשר…", connecting:"מתחבר…", callReadTr:"הקרא את התרגום בקול", youSaid:"אמרת",
   callCtx:"Live phone call - short spoken sentence",
@@ -272,7 +277,10 @@ S.he = {
   members:"{n} משתתפים", you:"אתה", error:"משהו השתבש. נסה שוב.", noChats:"עדיין אין שיחות — לחץ + כדי להתחיל",
   addContact:"הוספת איש קשר", invite:"הזמנה", contacts:"אנשי קשר", install:"התקנת האפליקציה",
   installSub:"הוספה למסך הבית — אייקון כמו אפליקציה רגילה", loading:"טוען…",
-  helpHtml:`<h3>חדש בעדכון 17</h3><ul>
+  helpHtml:`<h3>חדש בעדכון 18</h3><ul>
+<li><b>⏳ "חכה, … מדבר"</b> — בשיחה, מהרגע שצד אחד מתחיל לדבר ועד שהתרגום מגיע, כל השאר רואים את השם שלו ובקשה לחכות, כל אחד בשפה שלו.</li>
+<li><b>👥 שיחת ועידה</b> — בקבוצה לוחצים על 📞. הטלפון מצלצל אצל כולם, וכל אחד שומע את הקולות ומקבל כתוביות בשפה שלו, עם שם הדובר. מי שפספס את הצלצול נכנס לקבוצה ולוחץ 📞 כדי להצטרף. קול בלבד, מתאים לקבוצות קטנות.</li></ul>
+<h3>חדש בעדכון 17</h3><ul>
 <li><b>⚡ כתוביות מהירות יותר בשיחה</b> — במחשב המילים נכתבות תוך כדי דיבור. בטלפון נשלחים קטעים קצרים יותר, ומשפט שנתקע לא מעכב את הבא. ליד כל משפט, ⏱ מראה כמה שניות לקח התרגום.</li>
 <li><b>🎤 שומעים גם דיבור חלש</b> — בהודעות קוליות, בהכתבה, בפנים מול פנים, בשיחות ובהרצאות, קול חלש מוגבר לבד. בזמן הקלטת הודעה קולית יש פס שזז ומראה ששומעים אותך. אם הוא לא זז, בדוק את המיקרופון. הקלטות ישנות נשארות כמו שהיו.</li></ul>
 <h3>חדש בעדכון 16</h3><ul>
