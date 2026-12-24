@@ -1580,30 +1580,42 @@ async function dictRefine(btn, R, base, live) {
   const old = tx?.placeholder; if (tx) { tx.readOnly = true; tx.classList.add("refining"); }
   try { const r = await B.ai("voice", { ...(await audioForAi(new Blob(R.chunks, { type: R.mime }))), targets: [], src_hint: me.lang, lang: me.lang, force_lang: me.lang, context: onlyLang(me.lang) + (cur?.context ? " Topic: " + cur.context : ""), glossary: cur?.glossary });
     const text = (r.transcript || "").trim(); const t2 = $("#tx");
-    if (text && t2 && t2.value.trim() === (base + live).trim()) t2.value = base + text; }
+    if (text && !wrongLang(text, r.src_lang) && t2 && t2.value.trim() === (base + live).trim()) t2.value = base + text; }
   catch (e) { console.error(e); }
   const t3 = $("#tx"); if (t3) { t3.readOnly = false; t3.classList.remove("refining"); if (old) t3.placeholder = old; }
   const b2 = $("#dct"); if (b2) { b2.disabled = false; b2.classList.remove("busy"); } dictStop(b2);
 }
+const isPhone = () => /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+// הזיהוי של המכשיר נכשל? עובדים מול השרת ליממה, ואז מנסים שוב
+const srBlocked = () => Date.now() - (+ls.get("dictServerAt", 0) || 0) < 864e5;
+// בטלפון אותו משפט חוזר כמה פעמים, כל פעם ארוך יותר ("שלום", "שלום מה", "שלום מה שלומך") — שומרים רק את הגרסה האחרונה
+function mergeSpeech(results) { const norm = x => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim(); const out = [];
+  for (const x of results) { const t = (x[0]?.transcript || "").trim(); if (!t) continue; const p = out[out.length - 1], a = norm(t), b = p && norm(p);
+    if (p && (a === b || a.startsWith(b + " ") || (isPhone() && a.startsWith(b)))) out[out.length - 1] = t; else if (p && isPhone() && (b.startsWith(a + " ") || b.endsWith(" " + a))) continue; else out.push(t); }
+  return out.join(" "); }
 async function toggleDictation() {
   const btn = $("#dct");
   if (DICT.sr) { const r = DICT.sr; DICT.sr = null; try { r.stop(); } catch {} return; }
   if (DICT.R) return dictServerStop(btn);
-  if (st.rec) return;
+  if (st.rec || call) return;
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (SR && !ls.get("dictServer", false)) {
-    const r = new SR(); r.lang = srLang(me.lang); r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
-    const tx = $("#tx"); const base = tx && tx.value.trim() ? tx.value.trim() + " " : ""; let got = false, live = "", R = null;
-    getRecorder().then(x => { if (DICT.sr === r) { R = x; R.t0 = Date.now(); R.r.start(250); } else x.s.getTracks().forEach(t => t.stop()); }).catch(() => {});
-    r.onresult = e => { let s = ""; for (const x of e.results) s += x[0].transcript; got = true; live = s; const t = $("#tx"); if (t) { t.value = base + s; t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 120) + "px"; } };
-    r.onerror = e => { if (e.error === "no-speech" || e.error === "aborted") return;
-      // הזיהוי של המכשיר לא זמין (למשל חסום ברשת) — עוברים לתמלול בשרת
-      if (!got && ["network", "service-not-allowed", "language-not-supported"].includes(e.error)) { ls.set("dictServer", true); DICT.sr = null; btn?.classList.remove("rec"); if (R) { R.r.stop(); R.s.getTracks().forEach(t => t.stop()); } return dictServerStart(btn); }
-      if (e.error === "not-allowed") toast(T("micError")); };
-    r.onend = () => { if (DICT.sr === r) { try { r.start(); return; } catch {} } DICT.sr = null; dictRefine(btn, R, base, live); };
-    try { r.start(); DICT.sr = r; btn?.classList.add("rec"); toast("🎙️ " + T("speakNow"), 1800); return; } catch { DICT.sr = null; }
-  }
-  dictServerStart(btn);
+  if (!SR || srBlocked()) return dictServerStart(btn);
+  const phone = isPhone(), r = new SR(); r.lang = srLang(me.lang); r.continuous = !phone; r.interimResults = true; r.maxAlternatives = 1;
+  const tx = $("#tx"), base = tx && tx.value.trim() ? tx.value.trim() + " " : ""; let kept = "", live = "", got = false, empty = 0, R = null, over = false;
+  const all = () => [kept, live].filter(Boolean).join(" ");
+  const show = () => { const t = $("#tx"); if (!t) return; t.value = base + all(); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 120) + "px"; };
+  const toServer = () => { over = true; DICT.sr = null; btn?.classList.remove("rec"); if (R) { try { R.r.stop(); } catch {} R.s.getTracks().forEach(t => t.stop()); } try { r.abort(); } catch {} setTimeout(() => dictServerStart($("#dct")), 250); };
+  // במחשב מקליטים במקביל כדי לדייק בסוף. בטלפון רק אחד יכול להשתמש במיקרופון, ולכן שם לא מקליטים במקביל
+  if (!phone) getRecorder().then(x => { if (DICT.sr === r) { R = x; R.t0 = Date.now(); R.r.start(250); } else x.s.getTracks().forEach(t => t.stop()); }).catch(() => {});
+  r.onresult = e => { if (over) return; const t = mergeSpeech([...e.results]); if (!t) return; got = true; empty = 0; live = t; show(); };
+  r.onerror = e => { if (over || e.error === "no-speech" || e.error === "aborted") return;
+    if (!got && ["network", "service-not-allowed", "language-not-supported", "audio-capture"].includes(e.error)) { ls.set("dictServerAt", Date.now()); return toServer(); }
+    if (e.error === "not-allowed") { toast(T("micError")); DICT.sr = null; } };
+  r.onend = () => { if (over) return; if (live) { kept = all(); live = ""; } else empty++;
+    if (DICT.sr === r) { if (!got && empty >= 2) return toServer(); // שמע פעמיים ולא קלט כלום — עוברים להקלטה רגילה
+      setTimeout(() => { if (DICT.sr !== r) return; try { r.start(); } catch { DICT.sr = null; dictRefine(btn, R, base, all()); } }, phone ? 60 : 0); return; }
+    over = true; dictRefine(btn, R, base, all()); };
+  try { r.start(); DICT.sr = r; btn?.classList.add("rec"); toast("🎙️ " + T("speakNow"), 1800); } catch { over = true; DICT.sr = null; dictServerStart(btn); }
 }
 async function dictServerStart(btn) {
   try { DICT.R = await getRecorder(); DICT.R.t0 = Date.now(); DICT.R.r.start(250); btn?.classList.add("rec"); toast("🎙️ " + T("speakNow"), 2500);
@@ -1618,7 +1630,7 @@ async function dictServerStop(btn) {
   if (tx) { tx.disabled = true; tx.dataset.ph = tx.placeholder; tx.placeholder = T("transcribing"); } btn && (btn.disabled = true);
   try { const r = await B.ai("voice", { ...(await audioForAi(blob)), targets: [], src_hint: me.lang, lang: me.lang, force_lang: me.lang, context: onlyLang(me.lang) + (cur?.context ? " Topic: " + cur.context : ""), glossary: cur?.glossary });
     const text = (r.transcript || "").trim(); const t2 = $("#tx");
-    if (!text) toast(T("tooShort")); else if (t2) t2.value = (t2.value.trim() ? t2.value.trim() + " " : "") + text;
+    if (!text || wrongLang(text, r.src_lang)) toast(T("dictNone"), 3000); else if (t2) t2.value = (t2.value.trim() ? t2.value.trim() + " " : "") + text;
   } catch (e) { console.error(e); toast(T("error")); }
   const t3 = $("#tx"); if (t3) { t3.disabled = false; t3.placeholder = t3.dataset.ph || t3.placeholder; } const b2 = $("#dct"); if (b2) b2.disabled = false; dictStop(b2);
 }
@@ -1858,7 +1870,7 @@ function wrongLang(text, src) { const l = me.lang.slice(0, 2), f = x => ({ iw: "
 // בטלפון זה תופס את המיקרופון והצד השני מפסיק לשמוע, לכן שם ממשיכים עם הקלטת קטעים.
 function startCallSr(k) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR || DEMO || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || ls.get("dictServer", false)) return;
+  if (!SR || DEMO || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || srBlocked()) return;
   const sr = new SR(); sr.lang = srLang(me.lang); sr.continuous = true; sr.interimResults = true; let id = null; k.srMiss = 0; k.srAt = 0;
   const go = () => { const tr = k.stream.getAudioTracks()[0]; try { sr.start(tr); } catch { sr.start(); } };
   sr.onresult = e => { if (call !== k || k.sr !== sr) return; k.srAt = Date.now(); k.srMiss = 0;

@@ -32,6 +32,7 @@ S.en = {
   correctSub:"Fix the other person's sentence and/or add a note. Both of you will see it.", correctText:"Corrected text", noteLabel:"Note (optional)", removeCorr:"Remove correction",
   voiceCall:"Voice call", callOut:"Outgoing call", callIn:"Incoming call", callDeclined:"Call declined", callNoAnswer:"No answer", callMissed:"Missed call",
   callBusy:"You're already in a call", callPeerBusy:"The other side is in another call", callFailed:"The call couldn't connect (network blocked). Try Wi-Fi.",
+  dictNone:"Nothing clear was heard. Move closer and try again",
   callWait:"Wait, {name} is speaking…", groupCall:"Conference call", groupCallOpen:"in progress - tap 📞 above to join", incomingGroup:"Incoming conference call…",
   callRelay:"Voice through the server (slight delay)", callNoVideo:"This network blocks video - continuing with voice", callLost:"The call was disconnected", callReconnect:"Reconnecting…", callAnswerBtn:"Answer", callDeclineBtn:"Decline", callHang:"Hang up",
   incomingCall:"Incoming call…", calling:"Calling…", connecting:"Connecting…", callReadTr:"Read translation aloud", youSaid:"You said",
@@ -112,7 +113,9 @@ S.en = {
   members:"{n} members", you:"You", error:"Something went wrong. Try again.", noChats:"No chats yet — press + to start",
   addContact:"Add contact", invite:"Invite", contacts:"Contacts", install:"Install the app",
   installSub:"Add to home screen for an icon like a regular app", loading:"Loading…",
-  helpHtml:`<h3>New in update 19</h3><ul>
+  helpHtml:`<h3>New in update 20</h3><ul>
+<li><b>📝 Dictation fixed</b> — words are written once, without repeats, and a pause no longer erases what you already said. If the phone's own recognition hears nothing, dictation switches by itself to recording: speak, tap again to stop, and the text appears.</li></ul>
+<h3>New in update 19</h3><ul>
 <li><b>Cleaner calls</b> — background noise, knocks and movement are no longer treated as speech, so "wait, … is speaking" appears only for a real voice. Each side's subtitles stay in the language he chose. For the best sound use earphones, and do not put two phones that are in the same call side by side.</li></ul>
 <h3>New in update 18</h3><ul>
 <li><b>⏳ "Wait, … is speaking"</b> — in a call, from the moment one side starts to talk until the translation arrives, everyone else sees his name and a request to wait, each in his own language.</li>
@@ -199,6 +202,7 @@ S.he = {
   correctSub:"תקן את המשפט של הצד השני ו/או הוסף הערה. שניכם תראו אותה.", correctText:"הנוסח המתוקן", noteLabel:"הערה (לא חובה)", removeCorr:"הסר תיקון",
   voiceCall:"שיחה קולית", callOut:"שיחה יוצאת", callIn:"שיחה נכנסת", callDeclined:"השיחה נדחתה", callNoAnswer:"אין מענה", callMissed:"שיחה שלא נענתה",
   callBusy:"אתה כבר בשיחה", callPeerBusy:"הצד השני נמצא בשיחה אחרת", callFailed:"השיחה לא הצליחה להתחבר (הרשת חוסמת). נסה דרך Wi‑Fi.",
+  dictNone:"לא נקלט דיבור ברור. התקרב לטלפון ונסה שוב",
   callWait:"חכה, {name} מדבר…", groupCall:"שיחת ועידה", groupCallOpen:"מתקיימת עכשיו - לחץ 📞 למעלה כדי להצטרף", incomingGroup:"שיחת ועידה נכנסת…",
   callRelay:"קול דרך השרת - עיכוב קל", callNoVideo:"הרשת חוסמת וידאו - ממשיכים בקול", callLost:"השיחה התנתקה", callReconnect:"מתחבר מחדש…", callAnswerBtn:"ענה", callDeclineBtn:"דחה", callHang:"נתק",
   incomingCall:"שיחה נכנסת…", calling:"מתקשר…", connecting:"מתחבר…", callReadTr:"הקרא את התרגום בקול", youSaid:"אמרת",
@@ -279,7 +283,9 @@ S.he = {
   members:"{n} משתתפים", you:"אתה", error:"משהו השתבש. נסה שוב.", noChats:"עדיין אין שיחות — לחץ + כדי להתחיל",
   addContact:"הוספת איש קשר", invite:"הזמנה", contacts:"אנשי קשר", install:"התקנת האפליקציה",
   installSub:"הוספה למסך הבית — אייקון כמו אפליקציה רגילה", loading:"טוען…",
-  helpHtml:`<h3>חדש בעדכון 19</h3><ul>
+  helpHtml:`<h3>חדש בעדכון 20</h3><ul>
+<li><b>📝 תיקון המתמלל</b> — כל מילה נכתבת פעם אחת, בלי חזרות, והפסקה בדיבור כבר לא מוחקת את מה שאמרת. אם זיהוי הדיבור של הטלפון לא קולט, המתמלל עובר לבד להקלטה: מדברים, לוחצים שוב כדי לעצור, והטקסט מופיע.</li></ul>
+<h3>חדש בעדכון 19</h3><ul>
 <li><b>שיחה נקייה יותר</b> — רעש רקע, חבטה או תזוזה כבר לא נחשבים דיבור, ולכן "חכה, … מדבר" מופיע רק כשיש קול אמיתי. הכתוביות של כל צד נשארות בשפה שהוא בחר. הכי טוב לדבר עם אוזניות, ולא לשים שני טלפונים שנמצאים באותה שיחה אחד ליד השני.</li></ul>
 <h3>חדש בעדכון 18</h3><ul>
 <li><b>⏳ "חכה, … מדבר"</b> — בשיחה, מהרגע שצד אחד מתחיל לדבר ועד שהתרגום מגיע, כל השאר רואים את השם שלו ובקשה לחכות, כל אחד בשפה שלו.</li>
