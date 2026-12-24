@@ -33,6 +33,7 @@ S.en = {
   voiceCall:"Voice call", callOut:"Outgoing call", callIn:"Incoming call", callDeclined:"Call declined", callNoAnswer:"No answer", callMissed:"Missed call",
   callBusy:"You're already in a call", callPeerBusy:"The other side is in another call", callFailed:"The call couldn't connect (network blocked). Try Wi-Fi.",
   dictNone:"Nothing clear was heard. Move closer and try again",
+  netErr:"No connection right now. Check the internet and try again", attach:"Attach", emoji:"Emoji", mute:"Mute", camera:"Camera", flipCam:"Switch camera", textSize:"Text size", remove:"Remove",
   callWait:"Wait, {name} is speaking…", groupCall:"Conference call", groupCallOpen:"in progress - tap 📞 above to join", incomingGroup:"Incoming conference call…",
   callRelay:"Voice through the server (slight delay)", callNoVideo:"This network blocks video - continuing with voice", callLost:"The call was disconnected", callReconnect:"Reconnecting…", callAnswerBtn:"Answer", callDeclineBtn:"Decline", callHang:"Hang up",
   incomingCall:"Incoming call…", calling:"Calling…", connecting:"Connecting…", callReadTr:"Read translation aloud", youSaid:"You said",
@@ -113,7 +114,11 @@ S.en = {
   members:"{n} members", you:"You", error:"Something went wrong. Try again.", noChats:"No chats yet — press + to start",
   addContact:"Add contact", invite:"Invite", contacts:"Contacts", install:"Install the app",
   installSub:"Add to home screen for an icon like a regular app", loading:"Loading…",
-  helpHtml:`<h3>New in update 21</h3><ul>
+  helpHtml:`<h3>New in update 22</h3><ul>
+<li><b>Safer sending</b> — a photo, file or location always goes to the chat it was sent from, even if you move to another chat while it uploads.</li>
+<li><b>Translation check</b> — a translation that came back in the wrong language is translated again before it is sent or shown.</li>
+<li><b>No connection</b> — when something fails, the app says so. Logging out on one device no longer logs out the others.</li></ul>
+<h3>New in update 21</h3><ul>
 <li><b>🎓 Translated lecture fixed</b> — the lecturer is heard only in the language he chose in the app, shown next to 🎤. Long speech is cut at a pause and not in the middle of a word. The same lock applies to face to face and voice messages.</li>
 <li><b>📷 Translating camera fixed</b> — every line is checked. If it was not really translated into the language you chose, it is translated again before it is shown. The big text is the translation, and the small text under it is the original. The same goes for photos in a chat.</li></ul>
 <h3>New in update 20</h3><ul>
@@ -206,6 +211,7 @@ S.he = {
   voiceCall:"שיחה קולית", callOut:"שיחה יוצאת", callIn:"שיחה נכנסת", callDeclined:"השיחה נדחתה", callNoAnswer:"אין מענה", callMissed:"שיחה שלא נענתה",
   callBusy:"אתה כבר בשיחה", callPeerBusy:"הצד השני נמצא בשיחה אחרת", callFailed:"השיחה לא הצליחה להתחבר (הרשת חוסמת). נסה דרך Wi‑Fi.",
   dictNone:"לא נקלט דיבור ברור. התקרב לטלפון ונסה שוב",
+  netErr:"אין חיבור כרגע. בדוק את האינטרנט ונסה שוב", attach:"צירוף", emoji:"סמלים", mute:"השתקה", camera:"מצלמה", flipCam:"החלפת מצלמה", textSize:"גודל הטקסט", remove:"הסרה",
   callWait:"חכה, {name} מדבר…", groupCall:"שיחת ועידה", groupCallOpen:"מתקיימת עכשיו - לחץ 📞 למעלה כדי להצטרף", incomingGroup:"שיחת ועידה נכנסת…",
   callRelay:"קול דרך השרת - עיכוב קל", callNoVideo:"הרשת חוסמת וידאו - ממשיכים בקול", callLost:"השיחה התנתקה", callReconnect:"מתחבר מחדש…", callAnswerBtn:"ענה", callDeclineBtn:"דחה", callHang:"נתק",
   incomingCall:"שיחה נכנסת…", calling:"מתקשר…", connecting:"מתחבר…", callReadTr:"הקרא את התרגום בקול", youSaid:"אמרת",
@@ -286,7 +292,11 @@ S.he = {
   members:"{n} משתתפים", you:"אתה", error:"משהו השתבש. נסה שוב.", noChats:"עדיין אין שיחות — לחץ + כדי להתחיל",
   addContact:"הוספת איש קשר", invite:"הזמנה", contacts:"אנשי קשר", install:"התקנת האפליקציה",
   installSub:"הוספה למסך הבית — אייקון כמו אפליקציה רגילה", loading:"טוען…",
-  helpHtml:`<h3>חדש בעדכון 21</h3><ul>
+  helpHtml:`<h3>חדש בעדכון 22</h3><ul>
+<li><b>שליחה בטוחה יותר</b> — תמונה, קובץ או מיקום מגיעים תמיד לשיחה שממנה נשלחו, גם אם עברת לשיחה אחרת בזמן ההעלאה.</li>
+<li><b>בדיקת התרגום</b> — תרגום שחזר בשפה לא נכונה מתורגם שוב לפני שהוא נשלח או מוצג.</li>
+<li><b>בלי חיבור</b> — כשמשהו לא מצליח, האפליקציה אומרת את זה. יציאה ממכשיר אחד כבר לא מנתקת את האחרים.</li></ul>
+<h3>חדש בעדכון 21</h3><ul>
 <li><b>🎓 תיקון ההרצאה המתורגמת</b> — המרצה נקלט רק בשפה שהוא בחר באפליקציה, והיא כתובה ליד 🎤. דיבור ארוך נחתך בהפסקה, ולא באמצע מילה. אותה נעילה פועלת גם בפנים מול פנים ובהודעות קוליות.</li>
 <li><b>📷 תיקון המצלמה המתרגמת</b> — כל שורה נבדקת. אם היא לא באמת תורגמה לשפה שבחרת, היא מתורגמת שוב לפני שהיא מוצגת. הטקסט הגדול הוא התרגום, והקטן מתחתיו הוא המקור. כך גם בתמונות בתוך שיחה.</li></ul>
 <h3>חדש בעדכון 20</h3><ul>
