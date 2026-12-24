@@ -977,14 +977,14 @@ function boostMic(raw, ac) {
     const buf = new Float32Array(an.fftSize); let noise = .001, gain = 3; const o = { stream: out.stream, level: 0 };
     const iv = setInterval(() => { an.getFloatTimeDomainData(buf); let e = 0; for (const x of buf) e += x * x; const rms = Math.sqrt(e / buf.length); o.level = Math.min(1, rms * gain * 5);
       if (rms < noise * 2.5 || rms < .0012) { if (rms > 1e-6) noise = Math.max(.0003, Math.min(.02, noise * .95 + rms * .05)); return; }
-      noise = Math.min(.02, noise * 1.01); const want = Math.max(1, Math.min(14, .13 / rms)); gain += (want - gain) * (want < gain ? .5 : .25); g.gain.setTargetAtTime(gain, ac.currentTime, .04); }, 80);
+      noise = Math.min(.02, noise * 1.01); const want = Math.max(1, Math.min(7, .11 / rms)); gain += (want - gain) * (want < gain ? .5 : .25); g.gain.setTargetAtTime(gain, ac.currentTime, .04); }, 80);
     o.stop = () => { clearInterval(iv); try { src.disconnect(); lim.disconnect(); } catch {} out.stream.getTracks().forEach(t => t.stop()); if (own) ac.close?.().catch?.(() => {}); };
     return o;
   } catch (e) { console.error(e); if (own) ac.close?.().catch?.(() => {}); return null; }
 }
 // לפני תמלול: מביאים כל קטע לעוצמה מלאה, כדי שגם לחישה תובן
 function levelPcm(pcm) { const a = []; const st0 = Math.max(1, Math.floor(pcm.length / 8000)); for (let i = 0; i < pcm.length; i += st0) a.push(Math.abs(pcm[i])); a.sort((x, y) => x - y);
-  const top = a[Math.floor(a.length * .99)] || 0; if (top < .0015) return pcm; const g = Math.min(25, .7 / top); if (g <= 1.05) return pcm; return pcm.map(x => Math.max(-1, Math.min(1, x * g))); }
+  const top = a[Math.floor(a.length * .99)] || 0; if (top < .0015) return pcm; const g = Math.min(15, .7 / top); if (g <= 1.05) return pcm; return pcm.map(x => Math.max(-1, Math.min(1, x * g))); }
 /* הקלטה קולית */
 let mediaStream = null;
 async function getRecorder() {
@@ -1712,10 +1712,7 @@ async function openCallMedia(k) {
   let s = null; try { s = await callMedia(k.video); } catch (e) { console.error(e); if (k.video) { try { s = await callMedia(false); k.camOff = true; } catch {} } }
   if (call !== k) { s?.getTracks().forEach(t => t.stop()); return false; }
   if (!s) { toast(T("micError")); endCall(true); return false; }
-  if (k.ac && k.ac.state !== "running") await Promise.race([k.ac.resume().catch(() => {}), sleep(400)]);
-  if (call !== k) { s.getTracks().forEach(t => t.stop()); return false; }
-  k.mic = s; k.boost = k.ac?.state === "running" ? boostMic(s, k.ac) : null;
-  k.stream = k.boost ? new MediaStream([...k.boost.stream.getAudioTracks(), ...s.getVideoTracks()]) : s; if (k.muted) s.getAudioTracks().forEach(t => t.enabled = false); return true;
+  k.stream = s; if (k.muted) s.getAudioTracks().forEach(t => t.enabled = false); return true;
 }
 async function startCall(video = false) {
   const c = cur; if (!c || c.kind !== "direct") return; if (call) return toast(T("callBusy"));
@@ -1801,13 +1798,13 @@ const muEnc = x => { let s = Math.max(-1, Math.min(1, x)) * 32635 | 0; const sg 
 const muDec = u => { u = ~u & 255; const e = u >> 4 & 7; const s = ((u & 15) << 3) + 132 << e; return (u & 128 ? 132 - s : s - 132) / 32768; };
 function relaySend(k, pcm16, speaking) { // pcm16 = 16kHz
   if (!k.relay || !k.ch) { k.rbuf = null; return; }
-  const b = k.rbuf ||= { d: new Uint8Array(RELAY_LEN), n: 0, prev: null, hold: 0 };
+  const b = k.rbuf ||= { d: new Uint8Array(RELAY_LEN), n: 0, prev: [], hold: 0 };
   if (speaking) b.voice = true;
   for (let i = 0; i + 1 < pcm16.length; i += 2) { b.d[b.n++] = muEnc((pcm16[i] + pcm16[i + 1]) / 2);
     if (b.n < RELAY_LEN) continue;
     const pack = btoa(String.fromCharCode(...b.d)); b.n = 0;
-    if (b.voice) { if (!b.hold && b.prev) k.ch.send({ t: "au", u: me.id, a: b.prev }); b.hold = 3; } // כולל רגע לפני תחילת הדיבור
-    if (b.hold > 0) { b.hold--; k.ch.send({ t: "au", u: me.id, a: pack }); b.prev = null; } else b.prev = pack; // שקט — לא שולחים
+    if (b.voice) { if (!b.hold) b.prev.forEach(a => k.ch.send({ t: "au", u: me.id, a })); b.hold = 3; } // כולל רגע לפני תחילת הדיבור
+    if (b.hold > 0) { b.hold--; k.ch.send({ t: "au", u: me.id, a: pack }); b.prev = []; } else b.prev = [...b.prev, pack].slice(-2); // שקט — לא שולחים
     b.voice = speaking; }
 }
 function playRelay(k, d) {
@@ -1832,7 +1829,7 @@ function endCall(notify, silent, stOverride) {
   [k.spkT, k.ringT, k.tick, k.hb, k.accT].forEach(clearInterval); [k.noAns, k.relayT, k.restartT].forEach(clearTimeout); ringTone(false); vibrate(0);
   { const x = k.sr; k.sr = null; try { x?.abort(); } catch {} } try { k.vad?.stop(); } catch {}
   try { k.pc?.close(); } catch {}
-  k.boost?.stop(); for (const x of [k.stream, k.mic]) x?.getTracks().forEach(t => t.stop()); k.ac?.close?.().catch?.(() => {}); k.wl?.release?.().catch?.(() => {});
+  k.stream?.getTracks().forEach(t => t.stop()); k.ac?.close?.().catch?.(() => {}); k.wl?.release?.().catch?.(() => {});
   navigator.serviceWorker?.getRegistration().then(r => r?.getNotifications({ tag: "call-" + k.id })).then(l => l?.forEach(n => n.close())).catch(() => {});
   setTimeout(() => { k.ch?.close(); k.ringOut?.close(); k.ringOuts?.forEach(c => c.close()); }, 1500);
   k.result = { st: stOverride || (k.t0 ? "done" : "missed"), dur: k.t0 ? Math.round((Date.now() - k.t0) / 1000) : 0 };
@@ -1843,9 +1840,20 @@ function endCall(notify, silent, stOverride) {
 // זיהוי דיבור בצד שלי → קטע קול → תמלול ותרגום → שליחה לצד השני ככתובית
 function startVad(k) {
   k.ac ||= newAc(); if (!k.ac || !k.stream) return; k.chain = Promise.resolve(); startCallSr(k);
-  k.vad = speechCapture(k.stream, { ac: k.ac, isPaused: () => k.muted, silence: 480, maxMs: 6500, onSeg: b => { if (k.sr) { k.due = Date.now() + 3500; srWatch(k, b); } else sendSeg(b, k); },
-    onRaw: (pcm, loud) => { k.loudN = loud ? (k.loudN || 0) + 1 : Math.max(0, (k.loudN || 0) - .5); if (loud && k.loudN >= 2) k.loudAt = Date.now(); relaySend(k, pcm, loud && !k.muted); const el = $("#callme"); if (el && el.classList.contains("talk") !== loud) el.classList.toggle("talk", loud); } });
+  k.vad = speechCapture(k.stream, { ac: k.ac, isPaused: () => k.muted, noisy: () => remoteActive(k), silence: 520, maxMs: 6500, onSeg: b => { if (k.sr) { k.due = Date.now() + 3500; srWatch(k, b); } else sendSeg(b, k); },
+    onRaw: (pcm, loud) => { if (loud) k.loudAt = Date.now(); relaySend(k, pcm, loud && !k.muted); const el = $("#callme"); if (el && el.classList.contains("talk") !== loud) el.classList.toggle("talk", loud); } });
 }
+// הצד השני מדבר עכשיו ברמקול, או שהטלפון מקריא תרגום? אז המיקרופון קולט גם את זה, ולכן נדרש קול חזק וברור יותר
+function remoteActive(k) { const now = Date.now(); if (window.speechSynthesis?.speaking) k.remAt = now;
+  if (k.remote && k.remoteOf !== k.remote) { k.remoteOf = k.remote; try { k.remAn?.disconnect(); k.remAn = k.ac.createAnalyser(); k.remAn.fftSize = 2048; k.ac.createMediaStreamSource(new MediaStream(k.remote.getAudioTracks())).connect(k.remAn); } catch { k.remAn = null; } }
+  if (k.remAn) { const b = k.remBuf ||= new Float32Array(2048); k.remAn.getFloatTimeDomainData(b); let e = 0; for (const x of b) e += x * x; if (Math.sqrt(e / b.length) > .012) k.remAt = now; }
+  return now - (k.remAt || 0) < 350; }
+// כל אחד בשיחה נעול על השפה שבחר. טקסט שחזר בכתב של שפה אחרת הוא רעש שהמנוע "המציא", ולא מוצג
+const SCRIPTS = { he: "Hebrew", yi: "Hebrew", ar: "Arabic", fa: "Arabic", ur: "Arabic", ps: "Arabic", ru: "Cyrillic", uk: "Cyrillic", bg: "Cyrillic", be: "Cyrillic", kk: "Cyrillic", mn: "Cyrillic", th: "Thai", hi: "Devanagari", ne: "Devanagari", mr: "Devanagari", am: "Ethiopic", ti: "Ethiopic", el: "Greek", ka: "Georgian", hy: "Armenian", bn: "Bengali", ta: "Tamil", te: "Telugu", my: "Myanmar", km: "Khmer", lo: "Lao", si: "Sinhala", ko: "Hangul", zh: "Han" };
+const LATIN = "en es fr de it pt nl pl ro hu cs sk sv no da fi tr vi id ms tl fil sw ha yo so zu af sq hr sl et lv lt is ga ca eu".split(" ");
+function wrongLang(text, src) { const l = me.lang.slice(0, 2), f = x => ({ iw: "he", fil: "tl" })[x] || x.slice(0, 2), a = src && f(String(src).toLowerCase()); if (a && a !== "un" && a !== f(me.lang) && !(["he", "yi"].includes(a) && ["he", "yi"].includes(l))) return true;
+  const sc = SCRIPTS[me.lang] || (LATIN.includes(me.lang) ? "Latin" : null), all = text.match(/\p{L}/gu) || []; if (!sc) return false; if (!all.length) return !/\d/.test(text);
+  return (text.match(new RegExp(`\\p{Script=${sc}}`, "gu")) || []).length / all.length < .5; }
 // במחשב: זיהוי הדיבור של הדפדפן כותב תוך כדי דיבור, ורק הטקסט נשלח לתרגום — מהיר בהרבה מהקלטה ושליחה.
 // בטלפון זה תופס את המיקרופון והצד השני מפסיק לשמוע, לכן שם ממשיכים עם הקלטת קטעים.
 function startCallSr(k) {
@@ -1880,9 +1888,14 @@ function sendText(id, o, k) {
 }
 async function sendSeg(blob, k) {
   if (call !== k) return; const id = rid(), t0 = Date.now(); addCap({ id, who: "me", o: "…", wait: true });
-  const hist = callHist(k), langs = k.group ? callLangs(k) : [k.peer.lang], work = audioForAi(blob).then(a => callAi(k, "voice", { ...a, targets: langs, src_hint: me.lang, context: T("callCtx"), history: hist }, 12000));
-  inOrder(k, work, r => { if (call !== k) return; if (!r) return updCap(id, { bad: true, wait: false, o: "⚠️ " + T("txFailed") }); const o = (r.transcript || "").trim(); if (!o || isTtsEcho(k, o)) return dropCap(id);
-    const src = r.src_lang || me.lang, trs = { ...(r.translations || {}) }; if (!k.group && k.peer.lang === src) trs[src] = o; sendCap(k, id, o, src, trs, t0); });
+  const hist = callHist(k), langs = callLangs(k), only = `${T("callCtx")}. The speaker speaks ONLY ${langName(me.lang)} (${me.lang}); write the transcript only in ${me.lang}, in its normal script. If there is no clear human speech, return an empty transcript and do not guess.`;
+  const work = (async () => { const r = await callAi(k, "voice", { ...(await audioForAi(blob)), targets: langs, src_hint: me.lang, lang: me.lang, force_lang: me.lang, context: only, history: hist }, 12000);
+    const o = (r?.transcript || "").trim(); if (!o || wrongLang(o, r.src_lang) || isTtsEcho(k, o)) return { o: "" };
+    const trs = { ...(r.translations || {}) }, miss = langs.filter(l => !trs[l]); if (miss.length && call === k) Object.assign(trs, (await callAi(k, "translate", { text: o, src_hint: me.lang, targets: miss, context: T("callCtx"), history: hist }, 8000).catch(() => null))?.translations || {});
+    return { o, trs }; })();
+  inOrder(k, work, r => { if (call !== k) return; if (!r) { k.due = 0; return updCap(id, { bad: true, wait: false, o: "⚠️ " + T("txFailed") }); } if (!r.o) { k.due = 0; return dropCap(id); }
+    if (langs.length && !langs.some(l => r.trs[l])) { if (k.group) k.ch?.send({ t: "cap", u: me.id, name: me.name, o: r.o, lang: me.lang, trs: {} }); return updCap(id, { bad: true, wait: false, o: r.o, tr: "⚠️ " + T("trFailed") }); }
+    sendCap(k, id, r.o, me.lang, r.trs, t0); });
 }
 // ===== "חכה, פלוני מדבר…" — מופיע אצל כל השאר מרגע שמתחילים לדבר ועד שהתרגום מגיע =====
 const WAIT_TXT = { he: "חכה, {name} מדבר…", en: "Wait, {name} is speaking…", ru: "Подождите, говорит {name}…", uk: "Зачекайте, говорить {name}…", ar: "انتظر، {name} يتحدث…", th: "รอสักครู่ {name} กำลังพูด…", es: "Espera, {name} está hablando…", fr: "Attendez, {name} parle…", de: "Bitte warten, {name} spricht…", it: "Aspetta, {name} sta parlando…", pt: "Espere, {name} está falando…", pl: "Poczekaj, {name} mówi…", ro: "Așteaptă, {name} vorbește…", tr: "Bekleyin, {name} konuşuyor…", nl: "Wacht, {name} is aan het praten…", zh: "请稍等，{name} 正在说话…", ja: "お待ちください、{name} さんが話しています…", ko: "잠시만요, {name} 님이 말하고 있습니다…", hi: "रुकिए, {name} बोल रहे हैं…", vi: "Vui lòng chờ, {name} đang nói…", id: "Tunggu, {name} sedang berbicara…", fa: "صبر کنید، {name} در حال صحبت است…" };
@@ -2171,22 +2184,30 @@ function joinLecture(code) {
   let first = true; const hi = () => { L.ch.send({ t: "hi", u, first }); first = false; }; setTimeout(hi, 800); L.hiT = setInterval(hi, 20000);
   if (view !== "lecture") nav("lecture"); else renderLecture();
 }
-// זיהוי קטעי דיבור (שיחה, הרצאה). שומר גם את חצי השנייה שלפני תחילת הדיבור, כדי שהמילה הראשונה לא תיחתך
-function speechCapture(stream, { ac, isPaused, onSeg, onRaw, silence = 900, maxMs = 12000 }) {
+// כמה הקטע דומה לקול אנושי (0 עד 1): בקול יש מחזוריות קבועה, ברעש, חבטה או רשרוש אין
+function voiceness(p) { const n = p.length >> 1, x = new Float32Array(n); let m = 0; for (let i = 0; i < n; i++) { x[i] = (p[2 * i] + p[2 * i + 1]) / 2; m += x[i]; } m /= n; for (let i = 0; i < n; i++) x[i] -= m;
+  let best = 0; const L = n - 115; if (L < 100) return 0; let e0 = 0; for (let i = 0; i < L; i++) e0 += x[i] * x[i]; if (e0 < 1e-9) return 0;
+  for (let lag = 20; lag <= 114; lag++) { let c = 0, e = 0; for (let i = 0; i < L; i++) { c += x[i] * x[i + lag]; e += x[i + lag] * x[i + lag]; } const v = c / Math.sqrt(e0 * e + 1e-12); if (v > best) best = v; } return best; }
+// זיהוי קטעי דיבור (שיחה, הרצאה). מתחיל רק כשיש קול אנושי רצוף, לא מכל רעש. שומר גם את הרגע שלפני ההתחלה, כדי שהמילה הראשונה לא תיחתך
+function speechCapture(stream, { ac, isPaused, noisy, onSeg, onRaw, silence = 900, maxMs = 12000 }) {
   const own = !ac; ac ||= newAc(); const bm = own ? boostMic(stream, ac) : null, src = ac.createMediaStreamSource(new MediaStream((bm ? bm.stream : stream).getAudioTracks())), sp = ac.createScriptProcessor(4096, 1, 1), R = 16000, ratio = ac.sampleRate / R;
-  let pre = [], preN = 0, seg = null, segN = 0, voiced = 0, quiet = 0, noise = .004, low = 1, pos = 0, done = false;
-  const flush = forced => { if (!seg) return; const parts = seg, n = segN, v = voiced; if (forced) noise = Math.max(noise, Math.min(low, .05)); seg = null; segN = voiced = quiet = 0; low = 1;
-    if (v < .25 * R) return; const all = new Float32Array(n); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; } onSeg(pcmWav(levelPcm(all), R)); };
+  let pre = [], preN = 0, seg = null, segN = 0, voiced = 0, quiet = 0, noise = .003, pos = 0, done = false, hits = [], lastV = 1e9, cont = false;
+  const flush = () => { if (!seg) return; const parts = seg, n = segN, v = voiced; seg = null; segN = voiced = quiet = 0; hits = [];
+    if (v < .3 * R) return; const all = new Float32Array(n); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; } onSeg(pcmWav(levelPcm(all), R)); };
   sp.onaudioprocess = e => { if (done) return; const x = e.inputBuffer.getChannelData(0); const out = []; let s = 0;
     for (; pos < x.length; pos += ratio) { const a = Math.floor(pos), b = Math.min(x.length, Math.max(a + 1, Math.floor(pos + ratio))); let t = 0; for (let i = a; i < b; i++) t += x[i]; t /= b - a; out.push(t); s += t * t; } pos -= x.length;
-    const pcm = Float32Array.from(out), rms = Math.sqrt(s / (pcm.length || 1)), paused = isPaused?.(), loud = !paused && rms > Math.max(.01, noise * 2.5);
-    onRaw?.(pcm, loud); if (paused) { flush(); pre = []; preN = 0; return; }
-    if (!loud) noise = noise * .97 + rms * .03;
-    if (!seg) { pre.push(pcm); preN += pcm.length; while (preN - pre[0].length > .45 * R) preN -= pre.shift().length;
-      if (!loud) return; seg = pre; segN = preN; pre = []; preN = 0; }
-    else { seg.push(pcm); segN += pcm.length; }
-    low = Math.min(low, rms); if (loud) { voiced += pcm.length; quiet = 0; } else quiet += pcm.length;
-    if (quiet > silence / 1000 * R) flush(); else if (segN > maxMs / 1000 * R) flush(true); };
+    const pcm = Float32Array.from(out), sec = pcm.length / R, rms = Math.sqrt(s / (pcm.length || 1));
+    if (isPaused?.()) { onRaw?.(pcm, false); flush(); pre = []; preN = 0; cont = false; hits = []; return; }
+    const echo = !!noisy?.(), gate = Math.max(.0035, noise * 3, echo ? .025 : 0), human = rms > gate && voiceness(pcm) > (echo ? .7 : .55);
+    noise = rms < noise ? noise * .7 + rms * .3 : human ? noise : Math.min(.05, noise + (rms - noise) * .04);
+    hits.push(human ? 1 : 0); if (hits.length > 6) hits.shift(); lastV = human ? 0 : lastV + sec;
+    const start = hits.reduce((a, b) => a + b, 0) >= 3, active = seg ? lastV < .35 || (rms > gate * 1.2 && lastV < .7) : start;
+    onRaw?.(pcm, active);
+    if (!seg) { pre.push(pcm); preN += pcm.length; while (preN - pre[0].length > .85 * R) preN -= pre.shift().length;
+      if (!start && !(cont && human)) { if (lastV > .4) cont = false; return; } seg = pre; segN = preN; pre = []; preN = 0; voiced = cont ? .3 * R : hits.reduce((a, b) => a + b, 0) * pcm.length; quiet = 0; cont = false; return; }
+    seg.push(pcm); segN += pcm.length; if (human) voiced += pcm.length;
+    if (active) quiet = 0; else quiet += pcm.length;
+    if (quiet + Math.max(0, lastV - .1) * R * (active ? 0 : 1) > silence / 1000 * R) flush(); else if (segN > maxMs / 1000 * R) { flush(); cont = true; } };
   const mute = ac.createGain(); mute.gain.value = 0; src.connect(sp); sp.connect(mute); mute.connect(ac.destination);
   return { stop() { if (done) return; done = true; flush(); try { src.disconnect(); sp.disconnect(); } catch {} bm?.stop(); if (own) ac.close?.().catch?.(() => {}); } };
 }

@@ -112,7 +112,9 @@ S.en = {
   members:"{n} members", you:"You", error:"Something went wrong. Try again.", noChats:"No chats yet — press + to start",
   addContact:"Add contact", invite:"Invite", contacts:"Contacts", install:"Install the app",
   installSub:"Add to home screen for an icon like a regular app", loading:"Loading…",
-  helpHtml:`<h3>New in update 18</h3><ul>
+  helpHtml:`<h3>New in update 19</h3><ul>
+<li><b>Cleaner calls</b> — background noise, knocks and movement are no longer treated as speech, so "wait, … is speaking" appears only for a real voice. Each side's subtitles stay in the language he chose. For the best sound use earphones, and do not put two phones that are in the same call side by side.</li></ul>
+<h3>New in update 18</h3><ul>
 <li><b>⏳ "Wait, … is speaking"</b> — in a call, from the moment one side starts to talk until the translation arrives, everyone else sees his name and a request to wait, each in his own language.</li>
 <li><b>👥 Conference call</b> — in a group tap 📞. Everyone's phone rings, and each one hears the voices and gets subtitles in his own language, with the speaker's name. Whoever missed the ring can open the group and tap 📞 to join. Voice only, best for small groups.</li></ul>
 <h3>New in update 17</h3><ul>
@@ -277,7 +279,9 @@ S.he = {
   members:"{n} משתתפים", you:"אתה", error:"משהו השתבש. נסה שוב.", noChats:"עדיין אין שיחות — לחץ + כדי להתחיל",
   addContact:"הוספת איש קשר", invite:"הזמנה", contacts:"אנשי קשר", install:"התקנת האפליקציה",
   installSub:"הוספה למסך הבית — אייקון כמו אפליקציה רגילה", loading:"טוען…",
-  helpHtml:`<h3>חדש בעדכון 18</h3><ul>
+  helpHtml:`<h3>חדש בעדכון 19</h3><ul>
+<li><b>שיחה נקייה יותר</b> — רעש רקע, חבטה או תזוזה כבר לא נחשבים דיבור, ולכן "חכה, … מדבר" מופיע רק כשיש קול אמיתי. הכתוביות של כל צד נשארות בשפה שהוא בחר. הכי טוב לדבר עם אוזניות, ולא לשים שני טלפונים שנמצאים באותה שיחה אחד ליד השני.</li></ul>
+<h3>חדש בעדכון 18</h3><ul>
 <li><b>⏳ "חכה, … מדבר"</b> — בשיחה, מהרגע שצד אחד מתחיל לדבר ועד שהתרגום מגיע, כל השאר רואים את השם שלו ובקשה לחכות, כל אחד בשפה שלו.</li>
 <li><b>👥 שיחת ועידה</b> — בקבוצה לוחצים על 📞. הטלפון מצלצל אצל כולם, וכל אחד שומע את הקולות ומקבל כתוביות בשפה שלו, עם שם הדובר. מי שפספס את הצלצול נכנס לקבוצה ולוחץ 📞 כדי להצטרף. קול בלבד, מתאים לקבוצות קטנות.</li></ul>
 <h3>חדש בעדכון 17</h3><ul>
