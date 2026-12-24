@@ -2180,7 +2180,7 @@ function renderLecture() {
   if (L.role === "host") { try { const q = qrcode(0, "M"); q.addData(link); q.make(); img = q.createDataURL(6, 6); } catch {} }
   $("#app").innerHTML = topBar(T("lecture")) + `<div class="lect">
     ${L.role === "host" ? `<div class="lhost"><img src="${img}" alt="QR"><div class="grow"><div class="s">${esc(T("lectureCode"))}</div><div class="lcode">${L.code}</div>
-      <div class="s">🎤 <b>${esc(langName(me.lang))}</b> · 👥 <b id="lcn">${L.listeners?.size || 0}</b> ${esc(T("listeners"))}</div><button class="pill" id="lsh">📤 ${esc(T("invite"))}</button></div></div>`
+      <div class="s">🎤 <b>${esc(langName(me.lang))}</b> · 👥 <b id="lcn">${L.listeners?.size || 0}</b> ${esc(T("listeners"))}</div><button class="pill dark" id="lsh">📤 ${esc(T("invite"))}</button></div></div>`
     : `<div class="vctl" style="padding:8px 0"><label class="chip"><input type="checkbox" id="ltts" ${L.tts ? "checked" : ""}> 🔊 ${esc(T("callReadTr"))}</label><label class="chip">A <input type="range" id="lsz" min="16" max="44" value="${L.size || 24}"></label></div>`}
     <div class="lsegs" id="lsegs" style="--fs:${L.size || 24}px"></div>
     ${L.role === "host" ? `<div class="vctl" style="justify-content:center;padding:10px 0"><button class="cb ${L.paused ? "" : "on"}" id="lmic">${L.paused ? "🎙️" : "⏸️"}</button><button class="cb no" id="lend">■</button></div>` : ""}</div>`;
