@@ -114,6 +114,7 @@ S.en = {
   addContact:"Add contact", invite:"Invite", contacts:"Contacts", install:"Install the app",
   installSub:"Add to home screen for an icon like a regular app", loading:"Loading…",
   helpHtml:`<h3>New in update 21</h3><ul>
+<li><b>🎓 Translated lecture fixed</b> — the lecturer is heard only in the language he chose in the app, shown next to 🎤. Long speech is cut at a pause and not in the middle of a word. The same lock applies to face to face and voice messages.</li>
 <li><b>📷 Translating camera fixed</b> — every line is checked. If it was not really translated into the language you chose, it is translated again before it is shown. The big text is the translation, and the small text under it is the original. The same goes for photos in a chat.</li></ul>
 <h3>New in update 20</h3><ul>
 <li><b>📝 Dictation fixed</b> — words are written once, without repeats, and a pause no longer erases what you already said. If the phone's own recognition hears nothing, dictation switches by itself to recording: speak, tap again to stop, and the text appears.</li></ul>
@@ -286,6 +287,7 @@ S.he = {
   addContact:"הוספת איש קשר", invite:"הזמנה", contacts:"אנשי קשר", install:"התקנת האפליקציה",
   installSub:"הוספה למסך הבית — אייקון כמו אפליקציה רגילה", loading:"טוען…",
   helpHtml:`<h3>חדש בעדכון 21</h3><ul>
+<li><b>🎓 תיקון ההרצאה המתורגמת</b> — המרצה נקלט רק בשפה שהוא בחר באפליקציה, והיא כתובה ליד 🎤. דיבור ארוך נחתך בהפסקה, ולא באמצע מילה. אותה נעילה פועלת גם בפנים מול פנים ובהודעות קוליות.</li>
 <li><b>📷 תיקון המצלמה המתרגמת</b> — כל שורה נבדקת. אם היא לא באמת תורגמה לשפה שבחרת, היא מתורגמת שוב לפני שהיא מוצגת. הטקסט הגדול הוא התרגום, והקטן מתחתיו הוא המקור. כך גם בתמונות בתוך שיחה.</li></ul>
 <h3>חדש בעדכון 20</h3><ul>
 <li><b>📝 תיקון המתמלל</b> — כל מילה נכתבת פעם אחת, בלי חזרות, והפסקה בדיבור כבר לא מוחקת את מה שאמרת. אם זיהוי הדיבור של הטלפון לא קולט, המתמלל עובר לבד להקלטה: מדברים, לוחצים שוב כדי לעצור, והטקסט מופיע.</li></ul>

@@ -1005,6 +1005,15 @@ async function startRec() {
     st.recT = setInterval(() => { const lv = $("#rlv"); if (lv) lv.style.width = Math.round((st.rec?.level() || 0) * 100) + "%"; const t = Math.floor((Date.now() - st.rec?.t0) / 1000) || 0; const el = $("#rct"); if (el) el.textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; }, 120);
   } catch (e) { console.error(e); st.rec = null; toast(T("micError")); }
 }
+// תמלול שנעול על שפה אחת. אם חזר טקסט בשפה אחרת מנסים שוב, ואם חסר תרגום משלימים אותו מהטקסט
+async function hear(body, lang, force = true) {
+  const targets = (body.targets || []).filter(Boolean), lock = { ...body, targets, src_hint: lang, lang, force_lang: lang, context: onlyLang(lang) + " If there is no clear speech, return an empty transcript and do not guess." + (body.context ? " Topic: " + body.context : "") };
+  let r = null, err = null; for (let n = 0; n < 2; n++) { try { r = await B.ai("voice", n || force ? lock : body); err = null; const t = (r?.transcript || "").trim(); if (!t) break; if (!wrongLang(t, force || n ? null : r.src_lang, lang)) break; r = { ...r, transcript: "" }; } catch (e) { err = e; if (!n) await sleep(1000); } }
+  if (err) throw err; const o = (r?.transcript || "").trim(); if (!o) return { transcript: "", translations: {}, src_lang: lang };
+  const src = lang, trs = { ...(r.translations || {}) }, miss = targets.filter(l => l !== src && (!trs[l] || !inScript(trs[l], l)));
+  if (miss.length) { try { Object.assign(trs, (await B.ai("translate", { text: o, src_hint: src, targets: miss, context: body.context, glossary: body.glossary, history: body.history }))?.translations || {}); } catch (e) { console.error(e); } }
+  if (targets.includes(src)) trs[src] = o; return { ...r, transcript: o, src_lang: src, translations: trs };
+}
 // ממיר את ההקלטה ל-WAV (פורמט שהבינה המלאכותית תמיד מבינה)
 async function toWav(blob) {
   const ac = new (window.AudioContext || window.webkitAudioContext)();
@@ -1038,8 +1047,9 @@ async function transcribe(m, c) {
     const blob = st.blobs[m.id] || await (await fetch(m.media_url)).blob();
     const a = await audioForAi(blob);
     const targets = c.kind === "self" ? [...new Set([...targetLangs(c), me.lang])] : targetLangs(c);
-    const r = await B.ai("voice", { ...a, targets, src_hint: me.lang, context: c.context, glossary: c.glossary, history: historyFor(c),
-      back_lang: c.kind !== "self" && prefs.back ? me.lang : null, back_target: targets[0] });
+    const body = { ...a, targets, src_hint: me.lang, context: c.context, glossary: c.glossary, history: historyFor(c),
+      back_lang: c.kind !== "self" && prefs.back ? me.lang : null, back_target: targets[0] };
+    const r = c.kind === "self" ? await B.ai("voice", body) : await hear(body, me.lang, false);
     if (!r.transcript) throw new Error("empty");
     const patch = { text: r.transcript, src_lang: r.src_lang || me.lang, translations: r.translations || {}, meta: { ...(m.meta || {}), tx: "done", back: r.back } };
     Object.assign(m, patch); renderMsgs(); await B.updateMessage(m.id, patch);
@@ -1377,15 +1387,15 @@ function renderF2F() {
   $("#fdet").onchange = e => { prefs.f2fDetect = e.target.checked; savePrefs(); if (prefs.f2fDetect) toast(T("autoDetectSub"), 3500); };
   $(".f2f").onclick = async e => { const sy = e.target.closest("[data-say]"); if (sy) { const h = $("#h" + sy.dataset.say); return speak(h.dataset.tr, h.dataset.l); }
     const b = e.target.closest("[data-mic]"); if (!b) return;
-    if (R) { let s = side; const rr = R; R = null; b.classList.remove("rec");
+    if (R) { let s = side; const rr = R; R = null; st.rec = null; b.classList.remove("rec");
       await new Promise(res => { rr.r.onstop = res; rr.r.stop(); }); rr.s.getTracks().forEach(t => t.stop());
       let from = $("#l" + s).value, to = $("#l" + (s === "a" ? "b" : "a")).value, o = s === "a" ? "b" : "a";
       $("#s" + s).innerHTML = `<span class="spin"></span>`;
       try { const blob = new Blob(rr.chunks, { type: rr.mime });
-        const det = prefs.f2fDetect, r = await B.ai("voice", { ...(await audioForAi(blob)), targets: det ? [$("#la").value, $("#lb").value] : [to], src_hint: det ? "" : from, context: cur?.context });
+        const det = prefs.f2fDetect, r = await (det ? b => B.ai("voice", b) : b => hear(b, from))({ ...(await audioForAi(blob)), targets: det ? [$("#la").value, $("#lb").value] : [to], src_hint: det ? "" : from, context: cur?.context });
         if (det) { const sl = (r.src_lang || "").slice(0, 2), ns = sl && sl === $("#lb").value.slice(0, 2) ? "b" : sl && sl === $("#la").value.slice(0, 2) ? "a" : s;
           if (ns !== s) { $("#s" + s).textContent = ""; s = ns; o = s === "a" ? "b" : "a"; from = $("#l" + s).value; to = $("#l" + o).value; } }
-        $("#s" + s).textContent = r.transcript || ""; const tr = r.translations?.[to] || ""; $("#s" + o).textContent = tr; $("#h" + o).innerHTML = `<button class="pill dark" data-say="${o}">🔊</button>`; $("#h" + o).dataset.tr = tr; $("#h" + o).dataset.l = to; if (prefs.f2fAuto) speak(tr, to);
+        $("#s" + s).textContent = r.transcript || T("dictNone"); const tr = r.translations?.[to] || ""; $("#s" + o).textContent = tr; $("#h" + o).innerHTML = `<button class="pill dark" data-say="${o}">🔊</button>`; $("#h" + o).dataset.tr = tr; $("#h" + o).dataset.l = to; if (prefs.f2fAuto) speak(tr, to);
       } catch { $("#s" + s).textContent = T("error"); }
       return; }
     side = b.dataset.mic; try { R = await getRecorder(); st.rec = R; R.r.start(); b.classList.add("rec"); } catch { toast(T("error")); } };
@@ -1871,7 +1881,7 @@ function endCall(notify, silent, stOverride) {
 // זיהוי דיבור בצד שלי → קטע קול → תמלול ותרגום → שליחה לצד השני ככתובית
 function startVad(k) {
   k.ac ||= newAc(); if (!k.ac || !k.stream) return; k.chain = Promise.resolve(); startCallSr(k);
-  k.vad = speechCapture(k.stream, { ac: k.ac, isPaused: () => k.muted, noisy: () => remoteActive(k), silence: 520, maxMs: 6500, onSeg: b => { if (k.sr) { k.due = Date.now() + 3500; srWatch(k, b); } else sendSeg(b, k); },
+  k.vad = speechCapture(k.stream, { ac: k.ac, isPaused: () => k.muted, noisy: () => remoteActive(k), silence: 520, softMs: 3500, maxMs: 8000, onSeg: b => { if (k.sr) { k.due = Date.now() + 3500; srWatch(k, b); } else sendSeg(b, k); },
     onRaw: (pcm, loud) => { if (loud) k.loudAt = Date.now(); relaySend(k, pcm, loud && !k.muted); const el = $("#callme"); if (el && el.classList.contains("talk") !== loud) el.classList.toggle("talk", loud); } });
 }
 // הצד השני מדבר עכשיו ברמקול, או שהטלפון מקריא תרגום? אז המיקרופון קולט גם את זה, ולכן נדרש קול חזק וברור יותר
@@ -1882,8 +1892,8 @@ function remoteActive(k) { const now = Date.now(); if (window.speechSynthesis?.s
 // כל אחד בשיחה נעול על השפה שבחר. טקסט שחזר בכתב של שפה אחרת הוא רעש שהמנוע "המציא", ולא מוצג
 const SCRIPTS = { he: "Hebrew", yi: "Hebrew", ar: "Arabic", fa: "Arabic", ur: "Arabic", ps: "Arabic", ru: "Cyrillic", uk: "Cyrillic", bg: "Cyrillic", be: "Cyrillic", kk: "Cyrillic", mn: "Cyrillic", th: "Thai", hi: "Devanagari", ne: "Devanagari", mr: "Devanagari", am: "Ethiopic", ti: "Ethiopic", el: "Greek", ka: "Georgian", hy: "Armenian", bn: "Bengali", ta: "Tamil", te: "Telugu", my: "Myanmar", km: "Khmer", lo: "Lao", si: "Sinhala", ko: "Hangul", zh: "Han" };
 const LATIN = "en es fr de it pt nl pl ro hu cs sk sv no da fi tr vi id ms tl fil sw ha yo so zu af sq hr sl et lv lt is ga ca eu".split(" ");
-function wrongLang(text, src) { const l = me.lang.slice(0, 2), f = x => ({ iw: "he", fil: "tl" })[x] || x.slice(0, 2), a = src && f(String(src).toLowerCase()); if (a && a !== "un" && a !== f(me.lang) && !(["he", "yi"].includes(a) && ["he", "yi"].includes(l))) return true;
-  const sc = SCRIPTS[me.lang] || (LATIN.includes(me.lang) ? "Latin" : null), all = text.match(/\p{L}/gu) || []; if (!sc) return false; if (!all.length) return !/\d/.test(text);
+function wrongLang(text, src, lang = me.lang) { const l = lang.slice(0, 2), f = x => ({ iw: "he", fil: "tl" })[x] || x.slice(0, 2), a = src && f(String(src).toLowerCase()); if (a && a !== "un" && a !== f(lang) && !(["he", "yi"].includes(a) && ["he", "yi"].includes(l))) return true;
+  const sc = SCRIPTS[lang] || (LATIN.includes(lang) ? "Latin" : null), all = text.match(/\p{L}/gu) || []; if (!sc) return false; if (!all.length) return !/\d/.test(text);
   return (text.match(new RegExp(`\\p{Script=${sc}}`, "gu")) || []).length / all.length < .5; }
 // במחשב: זיהוי הדיבור של הדפדפן כותב תוך כדי דיבור, ורק הטקסט נשלח לתרגום — מהיר בהרבה מהקלטה ושליחה.
 // בטלפון זה תופס את המיקרופון והצד השני מפסיק לשמוע, לכן שם ממשיכים עם הקלטת קטעים.
@@ -2170,7 +2180,7 @@ function renderLecture() {
   if (L.role === "host") { try { const q = qrcode(0, "M"); q.addData(link); q.make(); img = q.createDataURL(6, 6); } catch {} }
   $("#app").innerHTML = topBar(T("lecture")) + `<div class="lect">
     ${L.role === "host" ? `<div class="lhost"><img src="${img}" alt="QR"><div class="grow"><div class="s">${esc(T("lectureCode"))}</div><div class="lcode">${L.code}</div>
-      <div class="s">👥 <b id="lcn">${L.listeners?.size || 0}</b> ${esc(T("listeners"))}</div><button class="pill" id="lsh">📤 ${esc(T("invite"))}</button></div></div>`
+      <div class="s">🎤 <b>${esc(langName(me.lang))}</b> · 👥 <b id="lcn">${L.listeners?.size || 0}</b> ${esc(T("listeners"))}</div><button class="pill" id="lsh">📤 ${esc(T("invite"))}</button></div></div>`
     : `<div class="vctl" style="padding:8px 0"><label class="chip"><input type="checkbox" id="ltts" ${L.tts ? "checked" : ""}> 🔊 ${esc(T("callReadTr"))}</label><label class="chip">A <input type="range" id="lsz" min="16" max="44" value="${L.size || 24}"></label></div>`}
     <div class="lsegs" id="lsegs" style="--fs:${L.size || 24}px"></div>
     ${L.role === "host" ? `<div class="vctl" style="justify-content:center;padding:10px 0"><button class="cb ${L.paused ? "" : "on"}" id="lmic">${L.paused ? "🎙️" : "⏸️"}</button><button class="cb no" id="lend">■</button></div>` : ""}</div>`;
@@ -2190,18 +2200,22 @@ function drawLsegs() { const L = st.lect, box = $("#lsegs"); if (!L || !box) ret
     : `<p class="s" style="text-align:center;color:var(--mut);margin-top:30px">${esc(L.role === "host" ? T("lectureSpeak") : T("lectureWait"))}</p>`;
   box.scrollTop = box.scrollHeight; }
 async function startLecture() {
-  let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); } catch { return toast(T("micError")); }
+  let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true } }); } catch { return toast(T("micError")); }
   const code = String(Math.floor(100000 + Math.random() * 900000));
   const L = st.lect = { role: "host", code, stream, segs: [], listeners: new Map() };
   L.ch = B.callCh("lecture-" + code, d => {
     if (d.t === "hi") { L.listeners.set(d.u, Date.now()); for (const [u, t] of L.listeners) if (Date.now() - t > 45000) L.listeners.delete(u); $("#lcn") && ($("#lcn").textContent = L.listeners.size);
       if (d.first) L.ch.send({ t: "hist", to: d.u, segs: L.segs.filter(x => !x.pending).slice(-15).map(x => ({ id: x.id, text: x.text, lang: x.lang })) }); } });
-  L.vad = vadSegments(stream, () => L.paused, async blob => {
-    const id = rid(); L.segs.push({ id, text: "…", pending: true }); drawLsegs();
-    try { const r = await B.ai("voice", { ...(await audioForAi(blob)), targets: [], src_hint: me.lang, context: T("lectureCtx") }); const text = (r.transcript || "").trim(); const x = L.segs.find(s => s.id === id);
+  let chain = Promise.resolve();
+  L.vad = speechCapture(stream, { isPaused: () => L.paused, silence: 900, softMs: 8000, maxMs: 18000, onSeg: blob => {
+    const id = rid(), before = chain; L.segs.push({ id, text: "…", pending: true }); drawLsegs();
+    // המשפטים הקודמים עוזרים למנוע להבין שמות ומילים שחוזרים
+    const prev = L.segs.filter(x => !x.pending).slice(-3).map(x => ({ who: me.name, text: x.text }));
+    const work = audioForAi(blob).then(a => hear({ ...a, targets: [], context: T("lectureCtx"), history: prev }, me.lang)); work.catch(() => {});
+    chain = (async () => { await before; try { const r = await work, text = r.transcript, x = L.segs.find(s => s.id === id); if (!x) return;
       if (!text) { L.segs = L.segs.filter(s => s.id !== id); return drawLsegs(); }
-      Object.assign(x, { text, lang: r.src_lang || me.lang, pending: false }); drawLsegs(); L.ch.send({ t: "seg", id, text, lang: x.lang });
-    } catch (e) { console.error(e); L.segs = L.segs.filter(s => s.id !== id); drawLsegs(); } }, 15000);
+      Object.assign(x, { text, lang: me.lang, pending: false }); drawLsegs(); L.ch.send({ t: "seg", id, text, lang: me.lang });
+    } catch (e) { console.error(e); const x = L.segs.find(s => s.id === id); if (x) Object.assign(x, { text: "⚠️ " + T("txFailed"), pending: true }); drawLsegs(); } })(); } });
   renderLecture();
 }
 function joinLecture(code) {
@@ -2220,7 +2234,7 @@ function voiceness(p) { const n = p.length >> 1, x = new Float32Array(n); let m 
   let best = 0; const L = n - 115; if (L < 100) return 0; let e0 = 0; for (let i = 0; i < L; i++) e0 += x[i] * x[i]; if (e0 < 1e-9) return 0;
   for (let lag = 20; lag <= 114; lag++) { let c = 0, e = 0; for (let i = 0; i < L; i++) { c += x[i] * x[i + lag]; e += x[i + lag] * x[i + lag]; } const v = c / Math.sqrt(e0 * e + 1e-12); if (v > best) best = v; } return best; }
 // זיהוי קטעי דיבור (שיחה, הרצאה). מתחיל רק כשיש קול אנושי רצוף, לא מכל רעש. שומר גם את הרגע שלפני ההתחלה, כדי שהמילה הראשונה לא תיחתך
-function speechCapture(stream, { ac, isPaused, noisy, onSeg, onRaw, silence = 900, maxMs = 12000 }) {
+function speechCapture(stream, { ac, isPaused, noisy, onSeg, onRaw, silence = 900, softMs = 1e9, maxMs = 12000 }) {
   const own = !ac; ac ||= newAc(); const bm = own ? boostMic(stream, ac) : null, src = ac.createMediaStreamSource(new MediaStream((bm ? bm.stream : stream).getAudioTracks())), sp = ac.createScriptProcessor(4096, 1, 1), R = 16000, ratio = ac.sampleRate / R;
   let pre = [], preN = 0, seg = null, segN = 0, voiced = 0, quiet = 0, noise = .003, pos = 0, done = false, hits = [], lastV = 1e9, cont = false;
   const flush = () => { if (!seg) return; const parts = seg, n = segN, v = voiced; seg = null; segN = voiced = quiet = 0; hits = [];
@@ -2238,11 +2252,10 @@ function speechCapture(stream, { ac, isPaused, noisy, onSeg, onRaw, silence = 90
       if (!start && !(cont && human)) { if (lastV > .4) cont = false; return; } seg = pre; segN = preN; pre = []; preN = 0; voiced = cont ? .3 * R : hits.reduce((a, b) => a + b, 0) * pcm.length; quiet = 0; cont = false; return; }
     seg.push(pcm); segN += pcm.length; if (human) voiced += pcm.length;
     if (active) quiet = 0; else quiet += pcm.length;
-    if (quiet + Math.max(0, lastV - .1) * R * (active ? 0 : 1) > silence / 1000 * R) flush(); else if (segN > maxMs / 1000 * R) { flush(); cont = true; } };
+    if (quiet + Math.max(0, lastV - .1) * R * (active ? 0 : 1) > silence / 1000 * R) flush(); else if (segN > maxMs / 1000 * R || (segN > softMs / 1000 * R && lastV > .16)) { flush(); cont = true; } };
   const mute = ac.createGain(); mute.gain.value = 0; src.connect(sp); sp.connect(mute); mute.connect(ac.destination);
   return { stop() { if (done) return; done = true; flush(); try { src.disconnect(); sp.disconnect(); } catch {} bm?.stop(); if (own) ac.close?.().catch?.(() => {}); } };
 }
-const vadSegments = (stream, isPaused, onBlob, maxMs = 12000) => speechCapture(stream, { isPaused, onSeg: onBlob, maxMs, silence: 1000 });
 
 // ===== מסכי היכרות בכניסה הראשונה =====
 function showIntro(done) {
