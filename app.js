@@ -1811,7 +1811,7 @@ function playRelay(k, d) {
   const n = k.ac.createBufferSource(); n.buffer = buf; n.connect(k.out); n.start(k.playAt); k.playAt += buf.duration; k.played = (k.played || 0) + 1;
 }
 // ----- הקראת התרגום בזמן השיחה: בתור, בלי לקטוע, ועם הנמכת הקול המקורי -----
-function sayInCall(k, text) { (k.said ||= []).push({ t: Date.now(), text }); k.said = k.said.slice(-6); speak(text, me.lang, true); callVol(k); }
+function sayInCall(k, text) { (k.said ||= []).push({ t: Date.now(), text }); k.said = k.said.slice(-6); speak(text, me.lang, !(window.speechSynthesis?.speaking && window.speechSynthesis.pending)); callVol(k); }
 function callVol(k) { const a = $("#callau"); if (a) { const v = k.tts && window.speechSynthesis?.speaking ? .25 : 1; if (a.volume !== v) a.volume = v; } }
 // המיקרופון קלט את ההקראה של הטלפון עצמו? לא שולחים אותה חזרה
 function isTtsEcho(k, text) { const w = s => String(s).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean); const a = w(text); if (!a.length) return false;
@@ -1825,7 +1825,7 @@ function endCall(notify, silent, stOverride) {
   const k = call; if (!k) return; call = null; endedCalls.add(k.id);
   if (notify) k.ch?.send({ t: "bye" });
   [k.ringT, k.tick, k.hb, k.accT].forEach(clearInterval); [k.noAns, k.relayT, k.restartT].forEach(clearTimeout); ringTone(false); vibrate(0);
-  try { k.vad?.stop(); } catch {}
+  { const x = k.sr; k.sr = null; try { x?.abort(); } catch {} } try { k.vad?.stop(); } catch {}
   try { k.pc?.close(); } catch {}
   k.boost?.stop(); for (const x of [k.stream, k.mic]) x?.getTracks().forEach(t => t.stop()); k.ac?.close?.().catch?.(() => {}); k.wl?.release?.().catch?.(() => {});
   navigator.serviceWorker?.getRegistration().then(r => r?.getNotifications({ tag: "call-" + k.id })).then(l => l?.forEach(n => n.close())).catch(() => {});
@@ -1837,28 +1837,51 @@ function endCall(notify, silent, stOverride) {
 }
 // זיהוי דיבור בצד שלי → קטע קול → תמלול ותרגום → שליחה לצד השני ככתובית
 function startVad(k) {
-  k.ac ||= newAc(); if (!k.ac || !k.stream) return; k.chain = Promise.resolve();
-  k.vad = speechCapture(k.stream, { ac: k.ac, isPaused: () => k.muted, silence: 700, maxMs: 9000, onSeg: b => sendSeg(b, k),
+  k.ac ||= newAc(); if (!k.ac || !k.stream) return; k.chain = Promise.resolve(); startCallSr(k);
+  k.vad = speechCapture(k.stream, { ac: k.ac, isPaused: () => k.muted, silence: 480, maxMs: 6500, onSeg: b => k.sr ? srWatch(k, b) : sendSeg(b, k),
     onRaw: (pcm, loud) => { relaySend(k, pcm, loud && !k.muted); const el = $("#callme"); if (el && el.classList.contains("talk") !== loud) el.classList.toggle("talk", loud); } });
 }
+// במחשב: זיהוי הדיבור של הדפדפן כותב תוך כדי דיבור, ורק הטקסט נשלח לתרגום — מהיר בהרבה מהקלטה ושליחה.
+// בטלפון זה תופס את המיקרופון והצד השני מפסיק לשמוע, לכן שם ממשיכים עם הקלטת קטעים.
+function startCallSr(k) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR || DEMO || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || ls.get("dictServer", false)) return;
+  const sr = new SR(); sr.lang = srLang(me.lang); sr.continuous = true; sr.interimResults = true; let id = null; k.srMiss = 0; k.srAt = 0;
+  const go = () => { const tr = k.stream.getAudioTracks()[0]; try { sr.start(tr); } catch { sr.start(); } };
+  sr.onresult = e => { if (call !== k || k.sr !== sr) return; k.srAt = Date.now(); k.srMiss = 0;
+    for (let i = e.resultIndex; i < e.results.length; i++) { const x = e.results[i], t = x[0].transcript.trim(); if (!t) continue;
+      if (!id) { id = rid(); addCap({ id, who: "me", o: t, live: true }); } else updCap(id, { o: t });
+      if (x.isFinal) { const cid = id; id = null; if (k.muted || isTtsEcho(k, t)) dropCap(cid); else sendText(cid, t, k); } } };
+  sr.onerror = e => { if (!["no-speech", "aborted"].includes(e.error)) k.sr = null; };
+  sr.onend = () => { if (call !== k || k.sr !== sr) return; setTimeout(() => { if (call === k && k.sr === sr) try { go(); } catch { k.sr = null; } }, 150); };
+  try { k.sr = sr; go(); } catch { k.sr = null; }
+}
+// הזיהוי של הדפדפן שותק בזמן שדיברו? שולחים את ההקלטה לשרת, ואחרי פעמיים עוברים לשרת לגמרי
+function srWatch(k, b) { const t = Date.now(); setTimeout(() => { if (call !== k || (k.sr && k.srAt > t - 3000)) return; if (++k.srMiss >= 2 && k.sr) { const x = k.sr; k.sr = null; try { x.abort(); } catch {} } sendSeg(b, k); }, 1200); }
+const callHist = k => k.caps.filter(c => c.o && c.o !== "…" && !c.live && !c.bad).slice(-4).map(c => ({ who: c.who === "me" ? me.name : k.peer.name, text: c.o }));
+const within = (p, ms) => Promise.race([p, sleep(ms).then(() => { throw new Error("slow"); })]);
+async function callAi(k, action, body, ms) { try { return await within(B.ai(action, body), ms); } catch (e) { console.error(e); if (call !== k) throw e; return within(B.ai(action, body), ms); } }
+// שומר על סדר המשפטים, אבל משפט שנתקע לא מעכב את הבאים אחריו
+function inOrder(k, work, done) { const before = k.chain; work.catch(() => {}); k.chain = (async () => { await Promise.race([before, sleep(2000)]); const main = work.then(done, done.bind(null, null)); await Promise.race([main, sleep(4000)]); })(); }
+function sendText(id, o, k) {
+  const t0 = Date.now(), same = k.peer.lang === me.lang; updCap(id, { o, live: false });
+  const work = same ? Promise.resolve({ translations: {} }) : callAi(k, "translate", { text: o, src_hint: me.lang, targets: [k.peer.lang], context: T("callCtx"), history: callHist(k) }, 8000);
+  inOrder(k, work, r => { if (call !== k) return; const tr = same ? o : r?.translations?.[k.peer.lang]; if (!tr) return updCap(id, { bad: true, tr: "⚠️ " + T("trFailed") });
+    updCap(id, { tr, ms: Date.now() - t0 }); k.ch?.send({ t: "cap", o, tr }); });
+}
 async function sendSeg(blob, k) {
-  if (call !== k) return; const id = rid(); addCap({ id, who: "me", o: "…" }); const before = k.chain;
-  const hist = k.caps.filter(c => c.o && c.o !== "…").slice(-6).map(c => ({ who: c.who === "me" ? me.name : k.peer.name, text: c.o }));
-  const work = (async () => { const body = { ...(await audioForAi(blob)), targets: [k.peer.lang], src_hint: me.lang, context: T("callCtx"), history: hist };
-    try { return await B.ai("voice", body); } catch (e) { console.error(e); if (call !== k) throw e; await sleep(1200); return B.ai("voice", body); } })();
-  work.catch(() => {});
-  k.chain = (async () => { await before; // שומרים על סדר המשפטים
-    try { const r = await work; if (call !== k) return; const o = (r.transcript || "").trim(); if (!o || isTtsEcho(k, o)) return dropCap(id);
-      const tr = k.peer.lang === (r.src_lang || me.lang) ? o : (r.translations?.[k.peer.lang] || o);
-      updCap(id, { o, tr }); k.ch?.send({ t: "cap", o, tr });
-    } catch (e) { console.error(e); updCap(id, { o: "⚠️ " + T("txFailed") }); } })();
+  if (call !== k) return; const id = rid(), t0 = Date.now(); addCap({ id, who: "me", o: "…" });
+  const hist = callHist(k), work = audioForAi(blob).then(a => callAi(k, "voice", { ...a, targets: [k.peer.lang], src_hint: me.lang, context: T("callCtx"), history: hist }, 12000));
+  inOrder(k, work, r => { if (call !== k) return; if (!r) return updCap(id, { bad: true, o: "⚠️ " + T("txFailed") }); const o = (r.transcript || "").trim(); if (!o || isTtsEcho(k, o)) return dropCap(id);
+    const tr = k.peer.lang === (r.src_lang || me.lang) ? o : (r.translations?.[k.peer.lang] || o);
+    updCap(id, { o, tr, ms: Date.now() - t0 }); k.ch?.send({ t: "cap", o, tr }); });
 }
 function addCap(c) { if (!call) return; call.caps.push({ t: Date.now(), ...c }); drawCaps(); }
 function updCap(id, p) { const c = call?.caps.find(x => x.id === id); if (c) { Object.assign(c, p); drawCaps(); } }
 function dropCap(id) { if (!call) return; call.caps = call.caps.filter(x => x.id !== id); drawCaps(); }
 function drawCaps() { const box = $("#callcaps"); if (!box || !call) return;
   box.innerHTML = call.caps.slice(-30).map(c => c.who === "me"
-    ? `<div class="cap me"><small>${esc(T("youSaid"))}</small>${esc(c.o || "")}${c.tr && c.tr !== c.o ? `<i>→ ${esc(c.tr)}</i>` : ""}</div>`
+    ? `<div class="cap me"><small>${esc(T("youSaid"))}${c.ms ? ` · ⏱ ${(c.ms / 1000).toFixed(1)}` : ""}</small>${esc(c.o || "")}${c.tr && c.tr !== c.o ? `<i>→ ${esc(c.tr)}</i>` : ""}</div>`
     : `<div class="cap them"><b>${esc(c.tr || c.o || "")}</b>${c.o && c.tr !== c.o ? `<i>${esc(c.o)}</i>` : ""}<button class="ib sm" data-say="${esc(c.tr || c.o || "")}">🔊</button></div>`).join("");
   box.scrollTop = box.scrollHeight; }
 function renderCall() {

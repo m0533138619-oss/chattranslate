@@ -112,6 +112,7 @@ S.en = {
   addContact:"Add contact", invite:"Invite", contacts:"Contacts", install:"Install the app",
   installSub:"Add to home screen for an icon like a regular app", loading:"Loading…",
   helpHtml:`<h3>New in update 17</h3><ul>
+<li><b>⚡ Faster call subtitles</b> — on a computer your words are written as you speak. On a phone, shorter pieces are sent, and one stuck sentence no longer delays the next. Next to each sentence, ⏱ shows how many seconds the translation took.</li>
 <li><b>🎤 Quiet speech is heard</b> — voice messages, dictation, face to face, calls and lectures raise a weak voice automatically. While you record a voice message, a moving bar shows that you are being heard. If it does not move, check the microphone. Older recordings stay as they were.</li></ul>
 <h3>New in update 16</h3><ul>
 <li><b>📞 Calls connect on blocked networks too</b> — if the network blocks a direct connection, the call switches by itself to voice through the server within about 12 seconds, with a slight delay and with subtitles. Video needs a direct connection; without it the call continues as voice.</li>
@@ -272,6 +273,7 @@ S.he = {
   addContact:"הוספת איש קשר", invite:"הזמנה", contacts:"אנשי קשר", install:"התקנת האפליקציה",
   installSub:"הוספה למסך הבית — אייקון כמו אפליקציה רגילה", loading:"טוען…",
   helpHtml:`<h3>חדש בעדכון 17</h3><ul>
+<li><b>⚡ כתוביות מהירות יותר בשיחה</b> — במחשב המילים נכתבות תוך כדי דיבור. בטלפון נשלחים קטעים קצרים יותר, ומשפט שנתקע לא מעכב את הבא. ליד כל משפט, ⏱ מראה כמה שניות לקח התרגום.</li>
 <li><b>🎤 שומעים גם דיבור חלש</b> — בהודעות קוליות, בהכתבה, בפנים מול פנים, בשיחות ובהרצאות, קול חלש מוגבר לבד. בזמן הקלטת הודעה קולית יש פס שזז ומראה ששומעים אותך. אם הוא לא זז, בדוק את המיקרופון. הקלטות ישנות נשארות כמו שהיו.</li></ul>
 <h3>חדש בעדכון 16</h3><ul>
 <li><b>📞 שיחות גם ברשת חסומה</b> — אם הרשת חוסמת חיבור ישיר, השיחה עוברת לבד תוך כ-12 שניות לקול דרך השרת, עם עיכוב קל ועם כתוביות. וידאו צריך חיבור ישיר; בלעדיו השיחה ממשיכה בקול.</li>
