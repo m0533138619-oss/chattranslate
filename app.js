@@ -848,7 +848,8 @@ function openViewer(src) {
 }
 async function pinMsg(id) { cur.pinned_message_id = id; renderPin(); renderMsgs(); await B.updateChat(cur.id, { pinned_message_id: id }); }
 async function ocrMessage(m) {
-  try { const blob = await (await fetch(m.media_url)).blob(); const r = await B.ai("ocr", { mime: blob.type || "image/jpeg", data: await blobB64(blob), target: me.lang });
+  try { const blob = await (await fetch(m.media_url)).blob(); const r = await B.ai("ocr", { mime: blob.type || "image/jpeg", data: await blobB64(blob), target: me.lang, lang: me.lang });
+    const src = String(r.original || (r.items || []).map(i => i.o).filter(Boolean).join("\n") || r.translation || ""); if (needsTr(src, r.translation, me.lang)) { const x = await B.ai("translate", { text: src, src_hint: "", targets: [me.lang] }).catch(() => null); if (x?.translations?.[me.lang]) r.translation = x.translations[me.lang]; }
     const meta = { ...(m.meta || {}), ocr: { ...(m.meta?.ocr || {}), [me.lang]: r.translation || T("noText") } }; m.meta = meta; renderMsgs(); await B.updateMessage(m.id, { meta });
   } catch (e) { console.error(e); toast(T("error")); renderMsgs(); }
 }
@@ -1298,6 +1299,21 @@ function renderDocs() {
 }
 const loadScript = src => new Promise((res, rej) => { if ([...document.scripts].some(s => s.src === src)) return res(); const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
 
+// האם הטקסט באמת כתוב בכתב של השפה המבוקשת
+function inScript(text, lang) { const sc = SCRIPTS[lang] || (LATIN.includes(lang) ? "Latin" : null), all = String(text || "").match(/\p{L}/gu) || []; if (!sc || !all.length) return true;
+  return (String(text).match(new RegExp(`\\p{Script=${sc}}`, "gu")) || []).length / all.length >= .5; }
+const sameTxt = (a, b) => String(a || "").replace(/[^\p{L}\p{N}]+/gu, "").toLowerCase() === String(b || "").replace(/[^\p{L}\p{N}]+/gu, "").toLowerCase();
+const needsTr = (o, t, lang) => !!String(o || "").trim() && /\p{L}/u.test(o) && (!t || !inScript(t, lang) || sameTxt(o, t));
+const ocrMemo = new Map();
+// הזיהוי מהתמונה מחזיר לפעמים את השורה כמו שהיא, או בשפה אחרת. כל שורה כזו נשלחת לתרגום אמיתי לשפה שנבחרה
+async function fixTranslations(items, lang) {
+  const key = o => lang + "|" + o.trim().toLowerCase(), todo = []; for (const i of items) { if (!needsTr(i.o, i.t, lang)) continue; const m = ocrMemo.get(key(i.o)); if (m) i.t = m; else todo.push(i); }
+  if (!todo.length) return items; const one = x => String(x).replace(/\s*\n\s*/g, " ").trim(), good = (i, t) => { t = one(t || ""); if (!t) return false; if (!inScript(t, lang) && !sameTxt(i.o, t)) return false; i.t = t; ocrMemo.set(key(i.o), t); return true; };
+  const ask = async text => (await B.ai("translate", { text, src_hint: "", targets: [lang], context: `Text photographed from a sign, menu, screen or document. Translate everything into ${langName(lang)} (${lang}).` }))?.translations?.[lang] || "";
+  let left = todo; try { const L = (await ask(todo.map(i => one(i.o)).join("\n"))).split("\n").map(x => x.trim()).filter(Boolean); if (L.length === todo.length) left = todo.filter((i, n) => !good(i, L[n]) || (sameTxt(i.o, i.t) && !inScript(i.o, lang) && todo.length > 1)); } catch (e) { console.error(e); }
+  await Promise.all(left.slice(0, 8).map(async i => { try { good(i, await ask(one(i.o))); } catch (e) { console.error(e); } }));
+  if (ocrMemo.size > 400) ocrMemo.clear(); return items;
+}
 /* מצלמה חיה */
 let camStream = null, camTimer = null;
 function stopMedia() { clearInterval(camTimer); camTimer = null; camStream?.getTracks().forEach(t => t.stop()); camStream = null; if (st.rec) { st.rec.s.getTracks().forEach(t => t.stop()); st.rec = null; } }
@@ -1305,7 +1321,7 @@ async function startCam(video) { camStream = await navigator.mediaDevices.getUse
 function renderCam() {
   $("#app").innerHTML = topBar(T("liveCam")) + `<div class="camwrap"><video class="cam" id="vd" playsinline muted autoplay></video>
     <div class="camhint" id="ch">${esc(T("camHint"))}</div><div class="camov" id="co" hidden></div></div>
-    <div class="camctl"><select class="in" id="cl" style="flex:1">${LANGS.map(([c, n]) => `<option value="${c}" ${c === me.lang ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>
+    <div class="camctl"><label class="camto"><span>${esc(T("translateTo"))}:</span><select class="in" id="cl">${LANGS.map(([c, n]) => `<option value="${c}" ${c === me.lang ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
     <select class="in" id="cmode" style="width:auto"><option value="ocr">🔤 ${esc(T("camText"))}</option><option value="object">🧸 ${esc(T("camObject"))}</option></select>
     <button class="btn" style="width:auto;margin:0" id="cs1">📸 ${esc(T("snap"))}</button>
     <button class="btn alt" style="width:auto;margin:0" id="cg">▶ ${esc(T("liveOff"))}</button></div>`;
@@ -1320,14 +1336,17 @@ function renderCam() {
         co.innerHTML = (r.items || []).map(i => `<div class="ci">${esc(i.translation)} <small>(${esc(i.translit || "")})</small><div class="o">${esc(i.name)}</div></div>`).join("") || esc(T("noText"));
         co.innerHTML += `<button class="cspeak" id="csp">🔊</button>`; $("#csp").onclick = () => speak((r.items || []).map(i => i.translation).join(". "), $("#cl").value);
         busy = false; return; }
-      const r = await B.ai("ocr", { mime: "image/jpeg", data, target: $("#cl").value });
-      co.hidden = false; ch.hidden = true;
-      co.innerHTML = (r.items && r.items.length ? r.items.map(i => `<div class="ci">${esc(i.t)}<div class="o">${esc(i.o)}</div></div>`).join("") : esc(r.translation || T("noText")))
-        + `<button class="cspeak" id="csp">🔊</button>`;
-      $("#csp").onclick = () => speak((r.items || []).map(i => i.t).join(". ") || r.translation, $("#cl").value);
+      const to = $("#cl").value, r = await B.ai("ocr", { mime: "image/jpeg", data, target: to, lang: to });
+      let its = (r.items || []).filter(i => i && (i.o || i.t)).map(i => ({ o: String(i.o || ""), t: String(i.t || "") })); if (!its.length && (r.original || r.translation)) its = [{ o: String(r.original || r.translation || ""), t: String(r.translation || "") }];
+      const draw = wait => { if (!$("#co")) return; co.hidden = false; ch.hidden = true;
+        co.innerHTML = (its.map(i => { const miss = needsTr(i.o, i.t, to) && !(ocrMemo.get(to + "|" + i.o.trim().toLowerCase())); return `<div class="ci" dir="auto">${miss ? (wait ? `<span class="typingdots"><i></i><i></i><i></i></span> <span>${esc(T("translating"))}</span>` : "⚠️ " + esc(T("trFailed"))) : esc(i.t || i.o)}${i.o && (miss || !sameTxt(i.o, i.t)) ? `<div class="o" dir="auto">${esc(i.o)}</div>` : ""}</div>`; }).join("") || esc(T("noText"))) + `<button class="cspeak" id="csp">🔊</button>`;
+        $("#csp").onclick = () => speak(its.map(i => i.t).filter(Boolean).join(". "), to); };
+      if (its.some(i => needsTr(i.o, i.t, to))) { draw(true); await fixTranslations(its, to); }
+      if ($("#cl")?.value === to) draw(false);
     } catch (e) { console.error(e); ch.textContent = T("error"); }
     busy = false; };
   $("#cs1").onclick = tick;
+  $("#cl").onchange = () => { if (!co.hidden) { co.hidden = true; ch.hidden = false; } tick(); };
   cg.onclick = () => { if (camTimer) { clearInterval(camTimer); camTimer = null; cg.innerHTML = "▶ " + esc(T("liveOff")); }
     else { tick(); camTimer = setInterval(tick, 4000); cg.innerHTML = "⏸ " + esc(T("freeze")); } };
 }

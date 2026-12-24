@@ -113,7 +113,9 @@ S.en = {
   members:"{n} members", you:"You", error:"Something went wrong. Try again.", noChats:"No chats yet — press + to start",
   addContact:"Add contact", invite:"Invite", contacts:"Contacts", install:"Install the app",
   installSub:"Add to home screen for an icon like a regular app", loading:"Loading…",
-  helpHtml:`<h3>New in update 20</h3><ul>
+  helpHtml:`<h3>New in update 21</h3><ul>
+<li><b>📷 Translating camera fixed</b> — every line is checked. If it was not really translated into the language you chose, it is translated again before it is shown. The big text is the translation, and the small text under it is the original. The same goes for photos in a chat.</li></ul>
+<h3>New in update 20</h3><ul>
 <li><b>📝 Dictation fixed</b> — words are written once, without repeats, and a pause no longer erases what you already said. If the phone's own recognition hears nothing, dictation switches by itself to recording: speak, tap again to stop, and the text appears.</li></ul>
 <h3>New in update 19</h3><ul>
 <li><b>Cleaner calls</b> — background noise, knocks and movement are no longer treated as speech, so "wait, … is speaking" appears only for a real voice. Each side's subtitles stay in the language he chose. For the best sound use earphones, and do not put two phones that are in the same call side by side.</li></ul>
@@ -283,7 +285,9 @@ S.he = {
   members:"{n} משתתפים", you:"אתה", error:"משהו השתבש. נסה שוב.", noChats:"עדיין אין שיחות — לחץ + כדי להתחיל",
   addContact:"הוספת איש קשר", invite:"הזמנה", contacts:"אנשי קשר", install:"התקנת האפליקציה",
   installSub:"הוספה למסך הבית — אייקון כמו אפליקציה רגילה", loading:"טוען…",
-  helpHtml:`<h3>חדש בעדכון 20</h3><ul>
+  helpHtml:`<h3>חדש בעדכון 21</h3><ul>
+<li><b>📷 תיקון המצלמה המתרגמת</b> — כל שורה נבדקת. אם היא לא באמת תורגמה לשפה שבחרת, היא מתורגמת שוב לפני שהיא מוצגת. הטקסט הגדול הוא התרגום, והקטן מתחתיו הוא המקור. כך גם בתמונות בתוך שיחה.</li></ul>
+<h3>חדש בעדכון 20</h3><ul>
 <li><b>📝 תיקון המתמלל</b> — כל מילה נכתבת פעם אחת, בלי חזרות, והפסקה בדיבור כבר לא מוחקת את מה שאמרת. אם זיהוי הדיבור של הטלפון לא קולט, המתמלל עובר לבד להקלטה: מדברים, לוחצים שוב כדי לעצור, והטקסט מופיע.</li></ul>
 <h3>חדש בעדכון 19</h3><ul>
 <li><b>שיחה נקייה יותר</b> — רעש רקע, חבטה או תזוזה כבר לא נחשבים דיבור, ולכן "חכה, … מדבר" מופיע רק כשיש קול אמיתי. הכתוביות של כל צד נשארות בשפה שהוא בחר. הכי טוב לדבר עם אוזניות, ולא לשים שני טלפונים שנמצאים באותה שיחה אחד ליד השני.</li></ul>
