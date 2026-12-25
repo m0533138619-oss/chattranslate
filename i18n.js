@@ -114,7 +114,11 @@ S.en = {
   members:"{n} members", you:"You", error:"Something went wrong. Try again.", noChats:"No chats yet — press + to start",
   addContact:"Add contact", invite:"Invite", contacts:"Contacts", install:"Install the app",
   installSub:"Add to home screen for an icon like a regular app", loading:"Loading…",
-  helpHtml:`<h3>New in update 22</h3><ul>
+  helpHtml:`<h3>New in update 23</h3><ul>
+<li><b>No silent buttons</b> — when something is missing (text, people, a code), the app says what is missing and moves to that field.</li>
+<li><b>Glossary</b> — a word you typed in the chat settings is kept when you press Save, even without pressing Add.</li>
+<li><b>Going to a message</b> — tapping a quoted or pinned message always shows clearly which message it is.</li></ul>
+<h3>New in update 22</h3><ul>
 <li><b>Safer sending</b> — a photo, file or location always goes to the chat it was sent from, even if you move to another chat while it uploads.</li>
 <li><b>Translation check</b> — a translation that came back in the wrong language is translated again before it is sent or shown.</li>
 <li><b>No connection</b> — when something fails, the app says so. Logging out on one device no longer logs out the others.</li></ul>
@@ -292,7 +296,11 @@ S.he = {
   members:"{n} משתתפים", you:"אתה", error:"משהו השתבש. נסה שוב.", noChats:"עדיין אין שיחות — לחץ + כדי להתחיל",
   addContact:"הוספת איש קשר", invite:"הזמנה", contacts:"אנשי קשר", install:"התקנת האפליקציה",
   installSub:"הוספה למסך הבית — אייקון כמו אפליקציה רגילה", loading:"טוען…",
-  helpHtml:`<h3>חדש בעדכון 22</h3><ul>
+  helpHtml:`<h3>חדש בעדכון 23</h3><ul>
+<li><b>אין כפתורים שותקים</b> — כשחסר משהו (טקסט, אנשים, קוד), האפליקציה אומרת מה חסר ועוברת לשדה הזה.</li>
+<li><b>מילון</b> — מילה שכתבת בהגדרות השיחה נשמרת כשלוחצים שמירה, גם בלי ללחוץ על הוספה.</li>
+<li><b>מעבר להודעה</b> — לחיצה על הודעה מצוטטת או נעוצה תמיד מראה בבירור איזו הודעה זו.</li></ul>
+<h3>חדש בעדכון 22</h3><ul>
 <li><b>שליחה בטוחה יותר</b> — תמונה, קובץ או מיקום מגיעים תמיד לשיחה שממנה נשלחו, גם אם עברת לשיחה אחרת בזמן ההעלאה.</li>
 <li><b>בדיקת התרגום</b> — תרגום שחזר בשפה לא נכונה מתורגם שוב לפני שהוא נשלח או מוצג.</li>
 <li><b>בלי חיבור</b> — כשמשהו לא מצליח, האפליקציה אומרת את זה. יציאה ממכשיר אחד כבר לא מנתקת את האחרים.</li></ul>

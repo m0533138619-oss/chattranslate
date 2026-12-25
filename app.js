@@ -272,6 +272,8 @@ function nameAll() { const N = NAMES(); document.querySelectorAll("button,a,inpu
   if (!n && /INPUT|SELECT|TEXTAREA/.test(e.tagName)) n = e.closest(".f")?.querySelector("label")?.innerText || e.closest("label,.selbar,.irow")?.innerText?.split("\n")[0] || e.placeholder; if (n) e.setAttribute("aria-label", n.trim()); }); }
 { let nt = 0; new MutationObserver(() => { if (!nt) nt = setTimeout(() => { nt = 0; nameAll(); }, 150); }).observe(document.documentElement, { childList: true, subtree: true }); }
 function toast(msg, ms = 2200) { const d = document.createElement("div"); d.className = "toast"; d.textContent = msg; $("#app").appendChild(d); setTimeout(() => d.remove(), ms); }
+// שדה חסר: אומרים מה חסר ומסמנים אותו, במקום כפתור שלא קורה בו כלום
+function need(sel, msg) { const e = $(sel); e?.focus(); e?.scrollIntoView?.({ block: "nearest" }); toast(msg); }
 function sheet(html, onMount) { closeSheet(); const o = document.createElement("div"); o.className = "ov"; o.id = "ov";
   o.innerHTML = `<div class="sheet">${html}</div>`; o.addEventListener("click", e => { if (e.target === o) closeSheet(); }); $("#app").appendChild(o); onMount && onMount(o); return o; }
 function closeSheet() { $("#ov")?.remove(); }
@@ -736,7 +738,7 @@ function bubble(m) {
     body += `<div class="quote" dir="auto" data-goto="${m.reply_to}"><b>${esc(q ? (q.sender_id === me.id ? T("you") : nameOf(c.members.find(x => x.user_id === q.sender_id))) : "")}</b><div>${esc(q ? quoteText(q) : T("msgGone"))}</div></div>`; }
   if (m.kind === "file") { const f = m.meta || {};
     if (/\.(mp4|webm|mov|m4v|mkv|ogv)$/i.test(f.name || "")) body += `<video class="mvid" controls preload="metadata" playsinline src="${esc(safeUrl(m.media_url))}"></video><button class="retry" data-vsub="${esc(safeUrl(m.media_url))}" data-vname="${esc(f.name || "")}">🎬 ${esc(T("vsubBtn"))}</button>`;
-    body += `<a class="filecard" href="${esc(safeUrl(m.media_url))}" target="_blank" rel="noopener" download="${esc(f.name || "file")}"><span class="fi">${fileIcon(f.name)}</span><span class="grow"><b>${esc(f.name || T("file"))}</b><small>${fmtSize(f.size)}</small></span><span>⬇</span></a>`; }
+    body += `<a class="filecard" href="${esc(safeUrl(m.media_url))}" target="_blank" rel="noopener" download="${esc(f.name || "file")}"><span class="fi">${fileIcon(f.name)}</span><span class="grow"><b>${f.name ? hl(f.name) : esc(T("file"))}</b><small>${fmtSize(f.size)}</small></span><span>⬇</span></a>`; }
   if (m.kind === "image") body += `<img src="${esc(safeUrl(m.media_url))}" loading="lazy" alt="" data-view="${esc(safeUrl(m.media_url))}">`;
   if (m.kind === "voice") { body += `<audio controls preload="metadata" src="${esc(safeUrl(m.media_url))}"></audio>`;
     if (!m.text && m.meta?.tx === "pending") body += `<div class="mut" style="margin-top:4px"><span class="typingdots"><i></i><i></i><i></i></span> ${esc(T("transcribing"))}</div>`;
@@ -744,7 +746,7 @@ function bubble(m) {
   if (m.kind === "location") { const { lat, lng } = m.meta || {};
     body += `<a href="https://www.google.com/maps?q=${+lat || 0},${+lng || 0}" target="_blank" rel="noopener">📍 ${esc(T("openMap"))}</a><div class="orig" style="border:0">${(+lat).toFixed(5)}, ${(+lng).toFixed(5)}</div>`; }
   if (m.kind === "task") { const d = m.meta?.done;
-    body += `<div class="task"><div class="box ${d ? "on" : ""}" data-task="${m.id}">${d ? "✓" : ""}</div><div class="main" dir="auto">${main == null ? pending : esc(main)}
+    body += `<div class="task"><div class="box ${d ? "on" : ""}" data-task="${m.id}">${d ? "✓" : ""}</div><div class="main" dir="auto">${main == null ? pending : hl(main)}
       <div class="orig" style="border:0;margin:0">${d ? esc(T("doneBy", { name: d })) : esc(T("notDone"))}</div></div></div>`; }
   else if (m.text) body += `<div class="main" dir="auto">${main == null ? pending : hl(main)}</div>`;
   if (showOrig && m.text) body += `<div class="orig" dir="auto">${self ? "" : esc(T("original")) + " · "}${hl(m.text)}</div>`;
@@ -780,10 +782,10 @@ function bubble(m) {
   const ticks = mine && !self ? `<span class="ticks ${isRead(m) ? "read" : ""}">${isRead(m) ? "✓✓" : "✓"}</span>` : "";
   return `<div class="b ${mine ? "me" : "them"} ${st.highlight === m.id ? "hl" : ""}" data-mid="${m.id}" id="m-${m.id}">${who}${body}<div class="meta">${!mine && !self && m.text && m.src_lang && m.src_lang !== me.lang && main && main !== m.text ? `<button class="trtag" data-act="orig" data-id="${m.id}" title="${esc(T("showOriginal"))}">🌐 ${esc(T("fromLang", { lang: langName(m.src_lang) }))}</button>` : ""}${(main || m.text) ? `<button class="cpy" data-act="copy" data-id="${m.id}" title="${esc(T("copy"))}" aria-label="${esc(T("copy"))}">📋</button>` : ""}${m.meta?.sched ? "⏰ " : ""}${m.meta?.edited ? `<span class="edtag">${esc(T("edited"))}</span> ` : ""}${fmtTime(m.created_at)} ${ticks}</div></div>`;
 }
-function hl(s) { const t = esc(s); if (!st.search) return t; const q = esc(st.search).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); return t.replace(new RegExp(q, "gi"), x => `<span class="hl-txt">${x}</span>`); }
+function hl(s) { s = String(s ?? ""); if (!st.search) return esc(s); const q = st.search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); return s.split(new RegExp(`(${q})`, "gi")).map((x, i) => i % 2 ? `<span class="hl-txt">${esc(x)}</span>` : esc(x)).join(""); }
 function renderMsgs(toBottom) {
   const box = $("#ms"); if (!box) return; const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
-  let list = msgs; if (st.search) { const q = st.search.toLowerCase(); list = msgs.filter(m => (m.text + " " + Object.values(m.translations || {}).join(" ")).toLowerCase().includes(q)); }
+  let list = msgs; if (st.search) { const q = st.search.toLowerCase(); list = msgs.filter(m => ((m.text || "") + " " + (m.meta?.name || "") + " " + Object.values(m.translations || {}).join(" ")).toLowerCase().includes(q)); }
   if (!list.length && !st.search && cur) { const self = cur.kind === "self"; const ex = (T(self ? "selfExamples" : "chatExamples") || "").split("|").filter(Boolean);
     box.innerHTML = `<div class="emptychat"><div class="eico">${self ? "文" : "👋"}</div><h3>${esc(T(self ? "selfEmptyTitle" : "chatEmptyTitle"))}</h3><p>${esc(T(self ? "selfEmptySub" : "chatEmptySub"))}</p>
       <div class="exchips">${ex.map(x => `<button data-ex="${esc(x)}">${esc(x)}</button>`).join("")}</div></div>`;
@@ -791,7 +793,7 @@ function renderMsgs(toBottom) {
   let lastDay = ""; box.innerHTML = list.map(m => { const d = new Date(m.created_at).toDateString(); let sep = "";
     if (d !== lastDay) { lastDay = d; const lab = fmtDay(m.created_at); if (lab) sep = `<div class="day">${esc(lab)}</div>`; } return sep + bubble(m); }).join("");
   const lm = list[list.length - 1]; if (!st.search && prefs.smartReplies !== false && lm && cur && lm.sender_id !== me.id && cur.kind !== "self" && lm.kind === "text" && !lm.meta?.call) showReplies(lm, box);
-  if (st.highlight) { $("#m-" + st.highlight)?.scrollIntoView({ block: "center" }); setTimeout(() => { st.highlight = null; }, 2500); }
+  if (st.highlight) { const he = $("#m-" + st.highlight); he?.scrollIntoView({ block: "center" }); he?.animate?.([{ transform: "scale(1)" }, { transform: "scale(1.05)" }, { transform: "scale(1)" }], { duration: 500 }); setTimeout(() => { st.highlight = null; }, 2500); }
   else if (toBottom || atBottom) box.scrollTop = box.scrollHeight;
 }
 async function msgClick(e) {
@@ -897,9 +899,9 @@ function chatSettings() {
     <div style="display:flex;gap:6px"><input class="in" id="gt" placeholder="${esc(T("term"))}"><input class="in" id="ga" placeholder="${esc(T("always"))}"><button class="btn" style="width:auto;margin:0" id="gadd">${esc(T("add"))}</button></div>
     <button class="btn" id="gs">${esc(T("save"))}</button>`, () => {
     bindDomainChips();
-    $("#gadd").onclick = () => { const t = $("#gt").value.trim(); if (!t) return; g.push({ term: t, as: $("#ga").value.trim() || t }); $("#gt").value = $("#ga").value = ""; $("#gl").innerHTML = draw(); };
+    $("#gadd").onclick = () => { const t = $("#gt").value.trim(); if (!t) return need("#gt", T("term")); g.push({ term: t, as: $("#ga").value.trim() || t }); $("#gt").value = $("#ga").value = ""; $("#gl").innerHTML = draw(); };
     $("#gl").onclick = e => { const d = e.target.closest("[data-del]"); if (d) { g.splice(+d.dataset.del, 1); $("#gl").innerHTML = draw(); } };
-    $("#gs").onclick = async () => { const cxv = $("#cx").value.trim(), cnv = o1 ? $("#cn").value.trim() : "";
+    $("#gs").onclick = async () => { const lt = $("#gt").value.trim(); if (lt) g.push({ term: lt, as: $("#ga").value.trim() || lt }); const cxv = $("#cx").value.trim(), cnv = o1 ? $("#cn").value.trim() : "";
       if (o1 && cnv) { try { await B.saveContact({ phone: o1.phone || ("id:" + o1.user_id), name: cnv, user_id: o1.user_id });
         contacts = await B.listContacts().catch(() => contacts); rerender(); } catch (e) { console.error(e); } }
       cur.context = cxv; cur.glossary = g; await B.updateChat(cur.id, { context: cur.context, glossary: g }); closeSheet(); toast(T("save") + " ✓"); };
@@ -919,7 +921,7 @@ function attachSheet() {
 }
 function taskSheet() {
   sheet(`<h2>✅ ${esc(T("task"))}</h2><textarea class="in" id="tk" placeholder="${esc(T("taskPh"))}"></textarea><button class="btn" id="tks">${esc(T("send"))}</button>`, () => {
-    $("#tk").focus(); $("#tks").onclick = () => { const v = $("#tk").value.trim(); if (!v) return; closeSheet(); doSend(v, "task"); }; });
+    $("#tk").focus(); $("#tks").onclick = () => { const v = $("#tk").value.trim(); if (!v) return need("#tk", T("writeFirst")); closeSheet(); doSend(v, "task"); }; });
 }
 
 /* ---------- עריכת הודעה ששלחתי ---------- */
@@ -1106,7 +1108,7 @@ function forwardSheet(m) {
   sheet(`<h2>➡️ ${esc(T("forward"))}</h2><p class="s">${esc(quoteText(m))}</p>
     <div class="clist">${list.map(c => `<label class="pick">${avHtml(c, "av", "width:40px;height:40px;font-size:15px;border-radius:13px")}<span class="grow">${esc(chatTitle(c))}</span><input type="checkbox" value="${c.id}"></label>`).join("")}</div>
     <button class="btn grad" id="fws">${esc(T("send"))}</button>`, o => {
-    $("#fws").onclick = async () => { const ids = [...o.querySelectorAll("input:checked")].map(i => i.value); if (!ids.length) return; closeSheet(); let n = 0;
+    $("#fws").onclick = async () => { const ids = [...o.querySelectorAll("input:checked")].map(i => i.value); if (!ids.length) return toast(T("pickPeople")); closeSheet(); let n = 0;
       for (const id of ids) { const c = chats.find(x => x.id === id); if (!c) continue;
         try { let r = { src_lang: m.src_lang, translations: {} };
           if (m.text) { const t = c.kind === "self" ? [...new Set([...targetLangs(c), me.lang])] : targetLangs(c);
@@ -1294,7 +1296,7 @@ function renderBroadcast() {
     <textarea class="in" id="bt" style="margin-top:12px" placeholder="${esc(T("typeMsg"))}"></textarea><button class="btn" id="bs">${esc(T("send"))}</button></div>`;
   bindBack();
   $("#bs").onclick = async () => {
-    const sel = [...document.querySelectorAll(".pick input:checked")]; const text = $("#bt").value.trim(); if (!sel.length || !text) return;
+    const sel = [...document.querySelectorAll(".pick input:checked")]; const text = $("#bt").value.trim(); if (!sel.length) return need(".pick input", T("pickPeople")); if (!text) return need("#bt", T("writeFirst"));
     const btn = $("#bs"); btn.disabled = true; btn.innerHTML = `<span class="spin"></span>`;
     let r = { translations: {}, src_lang: me.lang };
     try { r = await aiTranslate({ text, src_hint: me.lang, targets: [...new Set(sel.map(i => i.dataset.l))] }); } catch {}
@@ -1373,7 +1375,7 @@ function renderCam() {
       if ($("#cl")?.value === to) draw(false);
     } catch (e) { console.error(e); ch.textContent = T("error"); }
     busy = false; };
-  $("#cs1").onclick = tick;
+  $("#cs1").onclick = () => { if (!busy && !vd.videoWidth) return toast(camStream ? T("loading") : T("camError")); tick(); };
   $("#cl").onchange = () => { if (!co.hidden) { co.hidden = true; ch.hidden = false; } tick(); };
   cg.onclick = () => { if (camTimer) { clearInterval(camTimer); camTimer = null; cg.innerHTML = "▶ " + esc(T("liveOff")); }
     else { tick(); camTimer = setInterval(tick, 4000); cg.innerHTML = "⏸ " + esc(T("freeze")); } };
@@ -2146,7 +2148,7 @@ function schedSheet() {
       $("#scl") && ($("#scl").innerHTML = l.length ? l.map(x => `<div class="row" style="border-radius:12px;margin-bottom:6px"><div class="grow"><div class="t1"><b>${esc(new Date(x.send_at).toLocaleString())}</b></div><div class="t2" style="white-space:normal">${esc(x.text)}</div></div><button class="ib" data-sdel="${x.id}">🗑️</button></div>`).join("") : `<p class="s">${esc(T("noScheduled"))}</p>`); };
     draw();
     $("#scl").onclick = async e => { const b = e.target.closest("[data-sdel]"); if (!b) return; await B.delSched(b.dataset.sdel).catch(() => toast(T("error"))); draw(); };
-    $("#scs").onclick = async () => { const text = $("#sct").value.trim(), when = new Date($("#scw").value); if (!text) return;
+    $("#scs").onclick = async () => { const text = $("#sct").value.trim(), when = new Date($("#scw").value); if (!text) return need("#sct", T("writeFirst"));
       if (!(when > Date.now() + 30e3)) return toast(T("schedPast"));
       $("#scs").disabled = true; $("#scs").innerHTML = `<span class="spin"></span>`;
       try { const r = await translateOut(text, c).catch(() => ({ src_lang: me.lang, translations: {} }));
@@ -2191,7 +2193,7 @@ function renderLecture() {
     $("#app").innerHTML = topBar(T("lecture")) + `<div class="scroll" style="padding:12px 14px"><p class="s" style="color:var(--mut)">${esc(T("lectureSub"))}</p>
       <button class="btn grad" id="lcs">🎤 ${esc(T("lectureStart"))}</button>
       <h3 style="margin:18px 0 4px">${esc(T("lectureJoin"))}</h3><div style="display:flex;gap:6px"><input class="in" id="lcc" inputmode="numeric" maxlength="6" placeholder="123456"><button class="btn" style="width:auto;margin:0" id="lcj">${esc(T("join"))}</button></div></div>`;
-    bindBack(); $("#lcs").onclick = startLecture; $("#lcj").onclick = () => { const v = $("#lcc").value.trim(); if (v.length >= 4) joinLecture(v); };
+    bindBack(); $("#lcs").onclick = startLecture; $("#lcj").onclick = () => { const v = $("#lcc").value.trim(); if (v.length >= 4) joinLecture(v); else need("#lcc", T("lectureCode")); };
     return;
   }
   const link = `${APP_URL}?lecture=${L.code}`; let img = "";
@@ -2320,7 +2322,7 @@ function renderNames() {
     <div id="nmr" class="ngrid">${v.items.map(x => `<div class="ncard"><small>${esc(langName(x.lang))}</small><b lang="${esc(x.lang)}">${esc(x.text)}</b><button class="ib sm" data-say="${esc(x.text)}" data-l="${esc(x.lang)}">🔊</button></div>`).join("")}</div>
     ${v.items.length ? `<button class="btn alt" id="nmc">📋 ${esc(T("copy"))}</button>` : ""}<div style="height:40px"></div></div>`;
   bindBack();
-  $("#nmg").onclick = async () => { const n = $("#nmw").value.trim(); if (!n) return; v.name = n; $("#nmr").innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:20px"><span class="morph"></span></div>`;
+  $("#nmg").onclick = async () => { const n = $("#nmw").value.trim(); if (!n) return need("#nmw", T("name")); v.name = n; $("#nmr").innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:20px"><span class="morph"></span></div>`;
     try { const r = await B.ai("names", { name: n, langs: NAME_LANGS }); v.items = (r.items || []).filter(x => x.text); } catch (e) { console.error(e); toast(T("error")); } renderNames(); };
   $("#nmw").onkeydown = e => { if (e.key === "Enter") $("#nmg").click(); };
   $("#nmr").onclick = e => { const b = e.target.closest("[data-say]"); if (b) speak(b.dataset.say, b.dataset.l); };
