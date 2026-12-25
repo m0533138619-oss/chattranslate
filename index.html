@@ -180,7 +180,7 @@ video.cam{width:100%;height:100%;object-fit:cover;background:#000}
 .camctl .in{background:#2a2050;border-color:#3b2f6b;color:#fff}
 .f2f{flex:1;display:flex;flex-direction:column}
 .half{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px;gap:10px;text-align:center}
-.half.top{transform:rotate(180deg);background:#f3effd;border-bottom:2px dashed #cfc3f5}
+.half.top{transform:rotate(180deg);color:var(--ink);background:#f3effd;border-bottom:2px dashed #cfc3f5}
 .half .said{font-size:22px;line-height:1.4;min-height:60px;max-height:38vh;overflow-y:auto;font-weight:500}
 .half .heard{font-size:14px;color:var(--mut)}
 .mic{width:90px;height:90px;border-radius:30px;background:var(--grad);color:#fff;font-size:36px;box-shadow:0 10px 26px rgba(124,58,237,.4)}
@@ -280,7 +280,7 @@ video.cam{width:100%;height:100%;object-fit:cover;background:#000}
 .flash .fw{font-size:34px;font-weight:700}.flash .fm{font-size:20px}.flash .mut{color:rgba(255,255,255,.85)}
 .themes{display:flex;gap:10px;flex-wrap:wrap}.themes button{width:44px;height:44px;border-radius:50%;border:3px solid transparent;box-shadow:var(--sh)}.themes button.on{border-color:var(--ink)}
 .menu button.on{background:#f1ecff;font-weight:700}
-.f2fctl{display:flex;align-items:center;gap:10px;padding:6px 14px;background:#fff;border-bottom:1px solid var(--line)}.f2fctl input[type=range]{flex:1}
+.f2fctl{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:6px 14px;background:#fff;border-bottom:1px solid var(--line)}.f2fctl input[type=range]{flex:1 1 calc(100% - 50px);min-width:0}
 .f2f .said{font-size:var(--fs,22px)}
 
 .callov{position:fixed;inset:0;z-index:999;background:linear-gradient(160deg,#1e1b4b,#4c1d95 55%,#831843);color:#fff;display:flex;flex-direction:column;padding:28px 16px 26px}
@@ -414,7 +414,7 @@ html.dark .corr{background:#211d2e}
 html.dark .sumban{background:#2b2540}
 html.dark .sumban button{background:#211d2e}
 html.dark .sumban.req{background:#2b2540}
-html.dark .chip{background:#2b2540}
+html.dark .chip{background:#2b2540;color:#d9ccff}
 html.dark .wcard{background:#2b2540}
 html.dark .menu button.on{background:#2b2540}
 html.dark .f2fctl{background:#211d2e}

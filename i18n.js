@@ -117,7 +117,8 @@ S.en = {
   helpHtml:`<h3>New in update 23</h3><ul>
 <li><b>No silent buttons</b> — when something is missing (text, people, a code), the app says what is missing and moves to that field.</li>
 <li><b>Glossary</b> — a word you typed in the chat settings is kept when you press Save, even without pressing Add.</li>
-<li><b>Going to a message</b> — tapping a quoted or pinned message always shows clearly which message it is.</li></ul>
+<li><b>Going to a message</b> — tapping a quoted or pinned message always shows clearly which message it is.</li>
+<li><b>Face to face</b> — the translation on the upper half is dark and clear to read, and all the controls fit on small screens.</li></ul>
 <h3>New in update 22</h3><ul>
 <li><b>Safer sending</b> — a photo, file or location always goes to the chat it was sent from, even if you move to another chat while it uploads.</li>
 <li><b>Translation check</b> — a translation that came back in the wrong language is translated again before it is sent or shown.</li>
@@ -299,7 +300,8 @@ S.he = {
   helpHtml:`<h3>חדש בעדכון 23</h3><ul>
 <li><b>אין כפתורים שותקים</b> — כשחסר משהו (טקסט, אנשים, קוד), האפליקציה אומרת מה חסר ועוברת לשדה הזה.</li>
 <li><b>מילון</b> — מילה שכתבת בהגדרות השיחה נשמרת כשלוחצים שמירה, גם בלי ללחוץ על הוספה.</li>
-<li><b>מעבר להודעה</b> — לחיצה על הודעה מצוטטת או נעוצה תמיד מראה בבירור איזו הודעה זו.</li></ul>
+<li><b>מעבר להודעה</b> — לחיצה על הודעה מצוטטת או נעוצה תמיד מראה בבירור איזו הודעה זו.</li>
+<li><b>פנים מול פנים</b> — התרגום בחצי העליון כהה וקריא, וכל הכפתורים נכנסים גם במסך קטן.</li></ul>
 <h3>חדש בעדכון 22</h3><ul>
 <li><b>שליחה בטוחה יותר</b> — תמונה, קובץ או מיקום מגיעים תמיד לשיחה שממנה נשלחו, גם אם עברת לשיחה אחרת בזמן ההעלאה.</li>
 <li><b>בדיקת התרגום</b> — תרגום שחזר בשפה לא נכונה מתורגם שוב לפני שהוא נשלח או מוצג.</li>
