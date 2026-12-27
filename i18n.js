@@ -114,7 +114,9 @@ S.en = {
   members:"{n} members", you:"You", error:"Something went wrong. Try again.", noChats:"No chats yet — press + to start",
   addContact:"Add contact", invite:"Invite", contacts:"Contacts", install:"Install the app",
   installSub:"Add to home screen for an icon like a regular app", loading:"Loading…",
-  helpHtml:`<h3>New in update 26</h3><ul>
+  helpHtml:`<h3>New in update 27</h3><ul>
+<li><b>Read aloud by a man or a woman</b> — Settings, then "Who reads messages aloud". It applies to the Listen button in every chat. The first time, the man's voice takes a few seconds.</li></ul>
+<h3>New in update 26</h3><ul>
 <li><b>Report a user</b> — tap the chat name, then "Report this user". In a group, tap 🚩 next to the name. Only the site operator sees the report.</li>
 <li><b>Phone numbers are hidden</b> — group members do not see each other's numbers. In a private chat the number appears only after the other person has written to you.</li>
 <li><b>Delete your account</b> — Settings, then "Delete my account". This is final.</li></ul>
@@ -311,7 +313,9 @@ S.he = {
   members:"{n} משתתפים", you:"אתה", error:"משהו השתבש. נסה שוב.", noChats:"עדיין אין שיחות — לחץ + כדי להתחיל",
   addContact:"הוספת איש קשר", invite:"הזמנה", contacts:"אנשי קשר", install:"התקנת האפליקציה",
   installSub:"הוספה למסך הבית — אייקון כמו אפליקציה רגילה", loading:"טוען…",
-  helpHtml:`<h3>חדש בעדכון 26</h3><ul>
+  helpHtml:`<h3>חדש בעדכון 27</h3><ul>
+<li><b>קול גבר או אישה בהקראה</b> — הגדרות ← "מי מקריא את ההודעות". חל על כפתור ההשמעה בכל השיחות. בפעם הראשונה קול הגבר לוקח כמה שניות.</li></ul>
+<h3>חדש בעדכון 26</h3><ul>
 <li><b>דיווח על משתמש</b> — לוחצים על שם השיחה ← "דיווח על המשתמש". בקבוצה, 🚩 ליד השם. הדיווח מגיע רק למפעיל האתר.</li>
 <li><b>מספרי טלפון מוסתרים</b> — בקבוצה לא רואים את המספרים של האחרים. בשיחה פרטית המספר מופיע רק אחרי שהצד השני כתב לך.</li>
 <li><b>מחיקת חשבון</b> — הגדרות ← "מחיקת החשבון שלי". המחיקה סופית.</li></ul>

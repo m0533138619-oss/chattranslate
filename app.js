@@ -320,14 +320,6 @@ const fmtDay = iso => { const d = new Date(iso), t = new Date(); if (d.toDateStr
   return d.toLocaleDateString(uiLang, { weekday: "long", day: "numeric", month: "long", year: d.getFullYear() === t.getFullYear() ? undefined : "numeric" }); };
 const langSelect = (id, val) => `<select class="in" id="${id}">${LANGS.map(([c, n]) => `<option value="${c}" ${c === val ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>`;
 const blobB64 = blob => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(",")[1]); fr.readAsDataURL(blob); });
-function speak(text, lang, queue) {
-  if (!("speechSynthesis" in window) || !text) return;
-  if (!queue) speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = lang;
-  const cp = cur ? chatPref(cur.id) : {}; u.rate = +cp.rate || 1;
-  const is = x => { const l = x.lang.toLowerCase().replace("_", "-"); return l.startsWith(lang) || (lang === "he" && l.startsWith("iw")); };
-  const vs = speechSynthesis.getVoices(); const v = (cp.voice && vs.find(x => x.name === cp.voice && is(x))) || vs.find(is); if (v) u.voice = v;
-  speechSynthesis.speak(u);
-}
 function nav(v, push = true) { view = v; if (push) history.pushState({ v, c: cur?.id }, ""); rerender(); }
 addEventListener("popstate", e => {
   if ($("#ov")) { closeSheet(); history.pushState({ v: view, c: cur?.id }, ""); return; }
@@ -846,7 +838,7 @@ async function msgClick(e) { if (xClick(e)) return;
   if (act) { const m = msgs.find(x => x.id === act.dataset.id); const k = act.dataset.act; const txt = msgText(m, cur) ?? m.text;
     if (k === "orig") { st.showOrig.has(m.id) ? st.showOrig.delete(m.id) : st.showOrig.add(m.id); renderMsgs(); }
     if (k === "listen") { const self = cur.kind === "self"; const mine = m.sender_id === me.id;
-      const lang = self ? (m.src_lang && m.src_lang !== me.lang ? me.lang : cur.self_target_lang) : mine ? (m.src_lang || me.lang) : me.lang; speak(mine && !self ? m.text : txt, lang); }
+      const lang = self ? (m.src_lang && m.src_lang !== me.lang ? me.lang : cur.self_target_lang) : mine ? (m.src_lang || me.lang) : me.lang; sayIt(mine && !self ? m.text : txt, lang); }
     if (k === "simple") { act.innerHTML = `<span class="spin"></span>`;
       try { const r = await B.ai("rephrase", { text: m.text, src_lang: m.src_lang, lang: me.lang, context: cur.context, history: historyFor(cur) }); st.simple[m.id] = r.text; } catch { toast(T("error")); } renderMsgs(); }
     if (k === "ocr") { act.innerHTML = `<span class="spin"></span>`; await ocrMessage(m); }
@@ -1259,7 +1251,7 @@ function renderSettings() {
     <div class="f" style="margin-top:12px"><label>🚫 ${esc(T("neverTr"))}</label><small style="color:var(--mut);display:block;margin-bottom:6px">${esc(T("neverTrSub"))}</small>
       <div class="chips" id="nvl">${(prefs.never || []).map(l => `<button data-nv="${l}">${esc(langName(l))} ✕</button>`).join("")}</div>
       <div style="display:flex;gap:6px">${langSelect("nva", "en")}<button class="btn alt" style="width:auto;margin:0" id="nvb">${esc(T("add"))}</button></div></div>
-    <label class="chk"><input type="checkbox" id="psr" ${prefs.smartReplies !== false ? "checked" : ""}><span class="grow">💡 ${esc(T("smartReplies"))}<small style="display:block;color:var(--mut)">${esc(T("smartRepliesSub"))}</small></span></label>
+    ${gvHtml()}<label class="chk"><input type="checkbox" id="psr" ${prefs.smartReplies !== false ? "checked" : ""}><span class="grow">💡 ${esc(T("smartReplies"))}<small style="display:block;color:var(--mut)">${esc(T("smartRepliesSub"))}</small></span></label>
     </div><div class="scard"><h4>🎨 ${esc(T("secLook"))}</h4><div class="f"><label>${esc(T("theme"))}</label><div class="themes" id="thm">${Object.entries(THEMES).map(([k, t]) => `<button data-th="${k}" class="${prefs.theme === k ? "on" : ""}" style="background:${t[3]}"></button>`).join("")}</div></div>
     <label class="chk"><input type="checkbox" id="pdk" ${prefs.dark ? "checked" : ""}><span>🌙 ${esc(T("darkMode"))}</span></label>
     </div><div class="scard"><h4>📱 ${esc(T("secApp"))}</h4>
@@ -1635,12 +1627,12 @@ function trDisplaySheet() { const p = chatPref(cur.id);
     <h3 style="margin:14px 0 4px">🔊 ${esc(T("ttsTitle"))}</h3>
     <div class="f"><label>${esc(T("ttsRate"))}: <b id="trv">${p.rate}</b></label><input type="range" id="trr" min="0.5" max="1.6" step="0.1" value="${p.rate}" style="width:100%"></div>
     ${vs.length ? `<div class="f"><label>${esc(T("ttsVoice"))}</label><select class="in" id="tvc"><option value="">${esc(T("auto"))}</option>${vs.map(v => `<option ${v.name === p.voice ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select></div>` : ""}
-    <button class="btn alt" id="ttest">🔊 ${esc(T("test"))}</button>`, () => {
+    ${gvHtml()}<button class="btn alt" id="ttest">🔊 ${esc(T("test"))}</button>`, () => {
     $("#tdm").onclick = e => { const b = e.target.closest("[data-md]"); if (!b) return; const k = b.dataset.md;
       setChatPref(cur.id, k === "off" ? { auto: false } : { auto: true, mode: k }); closeSheet(); st.aiQ.clear(); renderMsgs(); toast("✓"); };
     $("#trr").oninput = e => { $("#trv").textContent = e.target.value; setChatPref(cur.id, { rate: +e.target.value }); };
     $("#tvc") && ($("#tvc").onchange = e => setChatPref(cur.id, { voice: e.target.value }));
-    $("#ttest").onclick = () => speak(T("hello", { name: me.name }), me.lang); }); }
+    $("#ttest").onclick = () => sayIt(T("hello", { name: me.name }), me.lang); }); }
 
 // 📤 ייצוא שיחה לקובץ
 function exportChat() { const c = cur; const lines = [`ChatTranslate — ${chatTitle(c)}`, ""];
