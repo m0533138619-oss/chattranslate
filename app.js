@@ -60,13 +60,21 @@ const savePrefs = () => ls.set("prefs", prefs);
 // מהירות ההשמעה שנבחרה חלה על כל הודעה קולית שמתחילים לנגן
 document.addEventListener("play", e => { if (e.target.tagName === "AUDIO" && e.target.closest("#ms,.info")) e.target.playbackRate = prefs.speed || 1; }, true);
 
+// הודעת שגיאה בשפת המשתמש. הודעות טכניות באנגלית נשארות ביומן בלבד
+const isNetErr = x => navigator.onLine === false || /AuthRetryable|failed to fetch|fetch failed|networkerror|load failed|network|timeout|timed out/i.test(`${x?.name || ""} ${x?.message || x || ""}`) || x?.status >= 500;
+function errT(x) { const m = String(x?.message || x || ""); console.error(x);
+  if (/invalid login|invalid_credentials/i.test(m)) return T("badLogin"); if (/not confirmed/i.test(m)) return T("mailConfirm");
+  if (/already registered|already exists/i.test(m)) return T("userExists"); if (/different from the old/i.test(m)) return T("pwSame");
+  if (/password/i.test(m) && /6|short|weak|least/i.test(m)) return T("pwMin"); if (/rate|limit|too many/i.test(m)) return T("tryLater");
+  if (isNetErr(x)) return T("netErr"); return /[\u0590-\u05ff]/.test(m) && uiLang === "he" ? m : T("error"); }
+
 /* ---------- שרת אמיתי (Supabase) ---------- */
 function RealBackend() {
   const sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
   let uid = null, typingCh = null;
   const ok = ({ data, error }) => { if (error) throw error; return data; };
   return {
-    async user() { const { data } = await sb.auth.getSession(); uid = data.session?.user?.id || null; return data.session?.user || null; },
+    async user() { const { data, error } = await sb.auth.getSession(); if (!data.session && error && isNetErr(error)) throw error; uid = data.session?.user?.id || null; return data.session?.user || null; },
     async signUp(email, password) { const d = ok(await sb.auth.signUp({ email, password, options: { emailRedirectTo: APP_URL } })); uid = d.user?.id; return d; },
     async signIn(email, password) { const d = ok(await sb.auth.signInWithPassword({ email, password })); uid = d.user.id; return d.user; },
     async resetPw(email) { ok(await sb.auth.resetPasswordForEmail(email, { redirectTo: APP_URL })); },
@@ -410,9 +418,6 @@ function renderLogin(mode = "in", email = "") {
   $("#bk") && ($("#bk").onclick = () => renderLogin("in", $("#em").value.trim()));
   $("#pwe") && ($("#pwe").onclick = () => { const p = $("#pw"); p.type = p.type === "password" ? "text" : "password"; });
   const msg = (t, ok) => { $("#lmsg").innerHTML = `<div class="warnbox" style="${ok ? "background:#dcfce7" : ""}">${esc(t)}</div>`; };
-  const errText = x => { const m = String(x?.message || x || ""); if (/invalid login|invalid_credentials/i.test(m)) return T("badLogin");
-    if (/already registered|already exists/i.test(m)) return T("userExists"); if (/password/i.test(m) && /6|short|weak/i.test(m)) return T("pwMin");
-    if (/rate|limit/i.test(m)) return T("tryLater"); return m || T("error"); };
   const go = $("#go");
   go.onclick = async () => {
     const e = $("#em").value.trim(); if (!/\S+@\S+\.\S+/.test(e)) return msg(T("badEmail"));
@@ -424,7 +429,7 @@ function renderLogin(mode = "in", email = "") {
         const d = await B.signUp(e, pw); if (!d.session) { go.disabled = false; return msg(T("confirmNeeded"), true); } }
       else await B.signIn(e, pw);
       await afterLogin(e);
-    } catch (x) { console.error(x); msg(errText(x)); go.disabled = false; }
+    } catch (x) { msg(errT(x)); go.disabled = false; }
   };
   $("#ll").onclick = () => sheet(`<div class="langgrid" id="lgd">${LANGS.map(([c, n]) => `<button data-l="${c}">${esc(n)}</button>`).join("")}</div>`,
     o => o.onclick = async e => { const b = e.target.closest("[data-l]"); if (!b) return; closeSheet(); await setUiLang(b.dataset.l); ls.set("ui_pick", b.dataset.l); renderLogin(mode, $("#em")?.value || ""); });
@@ -442,7 +447,7 @@ function renderProfile(email) {
   $("#sv").onclick = async () => {
     const name = $("#nm").value.trim(); if (!name) return toast(T("name"));
     try { me = await B.saveProfile({ name, phone: $("#ph").value.trim() || null, lang: $("#lg").value, email: p.email || email || null });
-      await setUiLang(me.lang); await startApp(); } catch (x) { toast(x.message || T("error")); }
+      await setUiLang(me.lang); await startApp(); } catch (x) { toast(errT(x)); }
   };
 }
 async function afterLogin(email) {
@@ -594,7 +599,7 @@ function langSheet() {
     $("#lq").oninput = e => { const q = e.target.value.toLowerCase(); o.querySelectorAll("[data-l]").forEach(b => b.style.display = (b.textContent + b.dataset.l).toLowerCase().includes(q) ? "" : "none"); };
     $("#lsug") && ($("#lsug").onclick = e => $("#lgd").onclick(e));
     $("#lgd").onclick = async e => { const b = e.target.closest("[data-l]"); if (!b) return; closeSheet();
-      try { me = { ...me, ...(await B.saveProfile({ name: me.name, phone: me.phone, email: me.email, lang: b.dataset.l })) }; } catch (x) { return toast(x.message || T("error")); }
+      try { me = { ...me, ...(await B.saveProfile({ name: me.name, phone: me.phone, email: me.email, lang: b.dataset.l })) }; } catch (x) { return toast(errT(x)); }
       st.aiQ.clear(); st.trFail.clear(); await setUiLang(me.lang); rerender(); toast("🌐 " + langName(me.lang)); };
   });
 }
@@ -1200,7 +1205,7 @@ function renderInfo() {
     if (a === "clear") sheet(`<h2>🧹 ${esc(T("clearChat"))}</h2><p class="s">${esc(T("clearSub"))}</p><button class="btn" style="background:#dc2626" id="cc1">${esc(T("clearChat"))}</button><button class="btn alt" id="cc0">${esc(T("cancel"))}</button>`, () => {
       $("#cc0").onclick = closeSheet; $("#cc1").onclick = async () => { const now = new Date().toISOString(); closeSheet(); c.my_cleared = now; msgs = []; await B.setMember(c.id, { cleared_at: now }).catch(() => {}); toast("✓"); renderInfo(); }; });
   };
-  $("#dis").onchange = async e => { c.disappear_hours = +e.target.value; await B.updateChat(c.id, { disappear_hours: c.disappear_hours }).catch(x => toast(x.message || T("error"))); toast("⏳ ✓"); };
+  $("#dis").onchange = async e => { c.disappear_hours = +e.target.value; await B.updateChat(c.id, { disappear_hours: c.disappear_hours }).catch(x => toast(errT(x))); toast("⏳ ✓"); };
 }
 
 /* ---------- זמן אמת ---------- */
@@ -1266,12 +1271,12 @@ function renderSettings() {
   bindBack(); bindNav();
   $("#dac").onclick = deleteSheet;
   $("#sv").onclick = async () => { try { me = { ...me, ...(await B.saveProfile({ name: $("#nm").value.trim() || me.name, phone: $("#ph").value.trim() || null, lang: $("#lg").value, email: me.email })) }; st.aiQ.clear(); st.trFail.clear();
-    await setUiLang(me.lang); toast(T("save") + " ✓"); rerender(); } catch (x) { toast(x.message || T("error")); } };
+    await setUiLang(me.lang); toast(T("save") + " ✓"); rerender(); } catch (x) { toast(errT(x)); } };
   $("#spw").onclick = async () => { const p = $("#npw").value; if (p.length < 6) return toast(T("pwMin"));
-    try { await B.setPassword(p); $("#npw").value = ""; toast("🔑 ✓ " + T("pwSaved")); } catch (x) { toast(x.message || T("error")); } };
+    try { await B.setPassword(p); $("#npw").value = ""; toast("🔑 ✓ " + T("pwSaved")); } catch (x) { toast(errT(x)); } };
   $("#avf").onchange = async e => { const f = e.target.files[0]; if (!f) return; toast(T("loading"));
     try { const img = await shrinkImage(f, 512); const url = await B.upload(img, "jpg");
-      me = { ...me, ...(await B.saveProfile({ name: me.name, phone: me.phone, email: me.email, lang: me.lang, avatar: url })) }; renderSettings(); toast("✓"); } catch (x) { toast(x.message || T("error")); } };
+      me = { ...me, ...(await B.saveProfile({ name: me.name, phone: me.phone, email: me.email, lang: me.lang, avatar: url })) }; renderSettings(); toast("✓"); } catch (x) { toast(errT(x)); } };
   $("#pb").onchange = e => { prefs.back = e.target.checked; savePrefs(); };
   $("#pc").onchange = e => { prefs.culture = e.target.checked; savePrefs(); };
   $("#psr").onchange = e => { prefs.smartReplies = e.target.checked; savePrefs(); };
@@ -1477,7 +1482,7 @@ async function renderAdmin() {
   $("#app").innerHTML = topBar(T("admin")) + `<div class="scroll" id="adm" style="padding:12px"><span class="spin"></span></div>`;
   bindBack();
   let s, users;
-  try { [s, users] = await Promise.all([B.adminStats(), B.adminUsers()]); } catch (e) { $("#adm").innerHTML = `<div class="warnbox">${esc(e.message || T("error"))}</div>`; return; }
+  try { [s, users] = await Promise.all([B.adminStats(), B.adminUsers()]); } catch (e) { $("#adm").innerHTML = `<div class="warnbox">${esc(errT(e))}</div>`; return; }
   const card = (n, l) => `<div class="kpi"><div class="n">${n}</div><div class="l">${esc(l)}</div></div>`;
   const bars = (arr, lab) => { const mx = Math.max(1, ...arr.map(x => x.n));
     return arr.map(x => `<div class="bar"><span class="bl">${lab(x.k)}</span><span class="bt"><i style="width:${x.n / mx * 100}%"></i></span><span class="bn">${x.n}</span></div>`).join(""); };
@@ -1507,18 +1512,18 @@ async function renderAdmin() {
   adminReports($("#arep"));
   $("#lgf").onchange = async e => { const f = e.target.files[0]; if (!f) return; toast(T("loading"));
     try { const img = await shrinkImage(f, 512); const url = await B.upload(img, "jpg"); await B.setSetting("logo", url);
-      APP_LOGO = url; ls.set("app_logo", url); applyLogo(); toast("✓"); renderAdmin(); } catch (x) { toast(x.message || T("error")); } };
-  $("#lgx") && ($("#lgx").onclick = async () => { try { await B.setSetting("logo", null); APP_LOGO = null; ls.set("app_logo", null); applyLogo(); toast("✓"); renderAdmin(); } catch (x) { toast(x.message || T("error")); } });
+      APP_LOGO = url; ls.set("app_logo", url); applyLogo(); toast("✓"); renderAdmin(); } catch (x) { toast(errT(x)); } };
+  $("#lgx") && ($("#lgx").onclick = async () => { try { await B.setSetting("logo", null); APP_LOGO = null; ls.set("app_logo", null); applyLogo(); toast("✓"); renderAdmin(); } catch (x) { toast(errT(x)); } });
   $("#aq").oninput = e => { $("#al").innerHTML = draw(e.target.value); };
   $("#acsv").onclick = () => { const h = ["name", "email", "phone", "lang", "country", "device", "created_at", "last_seen", "msgs", "chats", "blocked"];
     const csv = "\ufeff" + [h.join(","), ...users.map(u => h.map(k => `"${String(u[k] ?? "").replace(/"/g, '""')}"`).join(","))].join("\n");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "chattranslate-users.csv"; a.click(); };
   $("#al").onchange = async e => { const inp = e.target.closest("[data-av]"); if (!inp || !inp.files[0]) return; toast(T("loading"));
     try { const img = await shrinkImage(inp.files[0], 512); const url = await B.upload(img, "jpg"); await B.setAvatar(inp.dataset.av, url);
-      if (inp.dataset.av === me.id) me.avatar = url; toast("✓"); renderAdmin(); } catch (x) { toast(x.message || T("error")); } };
-  $("#al").onclick = async e => { const ax = e.target.closest("[data-avx]"); if (ax) { try { await B.setAvatar(ax.dataset.avx, null); if (ax.dataset.avx === me.id) me.avatar = null; toast("✓"); renderAdmin(); } catch (x) { toast(x.message || T("error")); } return; }
+      if (inp.dataset.av === me.id) me.avatar = url; toast("✓"); renderAdmin(); } catch (x) { toast(errT(x)); } };
+  $("#al").onclick = async e => { const ax = e.target.closest("[data-avx]"); if (ax) { try { await B.setAvatar(ax.dataset.avx, null); if (ax.dataset.avx === me.id) me.avatar = null; toast("✓"); renderAdmin(); } catch (x) { toast(errT(x)); } return; }
     const b = e.target.closest("[data-blk]"); if (!b) return;
-    try { await B.setBlocked(b.dataset.blk, b.dataset.b === "1"); toast(T("save") + " ✓"); renderAdmin(); } catch (x) { toast(x.message || T("error")); } };
+    try { await B.setBlocked(b.dataset.blk, b.dataset.b === "1"); toast(T("save") + " ✓"); renderAdmin(); } catch (x) { toast(errT(x)); } };
 }
 
 
@@ -1577,7 +1582,7 @@ function corrSheet(m) { const c0 = m.meta?.corr || {};
     <div class="f"><label>${esc(T("noteLabel"))}</label><input class="in" id="crn" value="${esc(c0.note || "")}"></div>
     <button class="btn grad" id="crs">${esc(T("save"))}</button>${m.meta?.corr ? `<button class="btn alt" id="crx">${esc(T("removeCorr"))}</button>` : ""}`, () => {
     $("#crs").onclick = async () => { const text = $("#crt").value.trim(), note = $("#crn").value.trim(); closeSheet();
-      m.meta = { ...(m.meta || {}), corr: { by: me.name, text, note } }; renderMsgs(); try { await B.updateMessage(m.id, { meta: m.meta }); } catch (e) { toast(e.message || T("error")); } };
+      m.meta = { ...(m.meta || {}), corr: { by: me.name, text, note } }; renderMsgs(); try { await B.updateMessage(m.id, { meta: m.meta }); } catch (e) { toast(errT(e)); } };
     $("#crx") && ($("#crx").onclick = async () => { closeSheet(); const meta = { ...(m.meta || {}) }; delete meta.corr; m.meta = meta; renderMsgs(); B.updateMessage(m.id, { meta }).catch(() => {}); }); }); }
 
 // 🔍 לחיצה על מילה
@@ -2376,8 +2381,23 @@ function showReplies(m, box) {
     .catch(() => { (st.sr ||= {})[m.id] = []; }).finally(() => { st.srBusy = null; if (view === "chat" && msgs[msgs.length - 1]?.id === m.id) renderMsgs(); });
 }
 
+// הטעינה נכשלה, אבל המשתמש עדיין מחובר: לא מציגים מסך כניסה
+function renderLoadErr(e) { me = null;
+  $("#app").innerHTML = `<div class="center"><div style="text-align:center;padding:24px;max-width:360px"><h2>${esc(T("loadErr"))}</h2><p class="s">${esc(isNetErr(e) ? T("netErr") : T("loadErrSub"))}</p><button class="btn grad" id="ler">${esc(T("retry"))}</button><button class="btn alt" id="leo">${esc(T("logout"))}</button></div></div>`;
+  $("#ler").onclick = () => location.reload(); $("#leo").onclick = async () => { await B.signOut().catch(() => {}); location.reload(); };
+  addEventListener("online", () => location.reload(), { once: true }); }
+// גרסה חדשה: הדף נטען מחדש לבד, ורק כשלא עושים בו כלום
+let newVer = false;
+const idle = () => !call && !st.rec && !st.live && !$("#ov") && !$("#xlock") && (!me || view === "home") && ![...document.querySelectorAll("input,textarea")].some(i => !/checkbox|radio|button|hidden|file/.test(i.type) && i.value);
+const useNew = () => { if (newVer && idle()) { newVer = false; location.reload(); } };
+function autoUpdate() { const sw = navigator.serviceWorker, had = !!sw.controller; let last = Date.now();
+  sw.addEventListener("controllerchange", () => { if (had) { newVer = true; useNew(); } });
+  sw.register("sw.js", { updateViaCache: "none" }).then(reg => { const chk = () => { if (Date.now() - last < 6e5) return; last = Date.now(); reg.update().catch(() => {}); };
+    setInterval(chk, 9e5); document.addEventListener("visibilitychange", () => { if (!document.hidden) chk(); }); }).catch(() => {});
+  setInterval(useNew, 2e4); }
+
 (async function boot() {
-  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) autoUpdate();
   navigator.serviceWorker?.addEventListener("message", e => { if (e.data?.chat && me) openChat(e.data.chat); });
   speechSynthesis?.getVoices?.();
   const q = new URLSearchParams(location.search); if (q.get("add")) ls.set("pending_add", q.get("add")); if (q.get("lecture")) ls.set("pending_lecture", q.get("lecture"));
@@ -2386,6 +2406,6 @@ function showReplies(m, box) {
   applyTheme(); applyLogo(); lockShow(); B.getSettings().then(st0 => { if ((st0.logo || null) !== APP_LOGO) { APP_LOGO = st0.logo || null; ls.set("app_logo", APP_LOGO); applyLogo();
     document.querySelectorAll(".logo,.logo2 img").forEach(i => i.src = logoSrc()); } }).catch(() => {});
   $("#app").innerHTML = `<div class="center"><div style="text-align:center"><span class="spin"></span></div></div>`;
-  try { const u = await B.user(); if (!u) return renderLogin(); await afterLogin(u.email); }
-  catch (e) { console.error(e); renderLogin(); }
+  let u = null; try { u = await B.user(); if (!u) return renderLogin(); await afterLogin(u.email); }
+  catch (e) { console.error(e); if (!u && !isNetErr(e)) return renderLogin(); if (/jwt|refresh token|session/i.test(e?.message || "") && !isNetErr(e)) { await B.signOut().catch(() => {}); return renderLogin(); } renderLoadErr(e); }
 })();

@@ -58,7 +58,7 @@ S.en = {
   appLogo:"App picture", appLogoSub:"Shown on the login screen and at the top of the app, for everyone", resetLogo:"Back to default",
   signIn:"Log in", signUp:"Sign up", createAccount:"Create account", password:"Password", password2:"Repeat password", pwMin:"At least 6 characters",
   pwMismatch:"The passwords don't match", forgotPw:"Forgot password?", sendReset:"Send me a reset link", resetSent:"We sent you an email with a link to set a new password. Check spam too.",
-  badLogin:"Wrong email or password", userExists:"This email is already registered — log in instead", badEmail:"Please enter a valid email", tryLater:"Too many attempts — try again in a few minutes",
+  badLogin:"Wrong email or password", mailConfirm:"First open the email we sent you and confirm the address", pwSame:"The new password must be different from the old one", loadErr:"The site did not load", loadErrSub:"You are still logged in. Try again in a moment.", userExists:"This email is already registered — log in instead", badEmail:"Please enter a valid email", tryLater:"Too many attempts — try again in a few minutes",
   confirmNeeded:"Account created. Check your email to confirm, then log in.", setPw:"Login password", setPwSub:"So you can log in from any phone with your email and this password", pwSaved:"Password saved", setNewPw:"Type a new password below and tap Save",
   pushTitle:"Turn on notifications", pushSub:"Get a notification on your phone for every new message, even when the app is closed", pushOn:"Notifications are on", pushDenied:"Notifications are blocked — allow them in the browser/phone settings", pushUnsupported:"This browser doesn't support notifications. On iPhone: add the app to the home screen first.", pushError:"Couldn't turn on notifications", pushTest:"Refresh",
   changePic:"Change picture", removePic:"Remove picture",
@@ -114,7 +114,7 @@ S.en = {
   members:"{n} members", you:"You", error:"Something went wrong. Try again.", noChats:"No chats yet — press + to start",
   addContact:"Add contact", invite:"Invite", contacts:"Contacts", install:"Install the app",
   installSub:"Add to home screen for an icon like a regular app", loading:"Loading…",
-  helpHtml:`<h3>New in update 27</h3><ul>
+  helpHtml:`<h3>New in update 28</h3><ul><li>The site updates itself: when there is a new version, it reloads on its own while you are on the main screen and not writing or in a call.</li><li>If the site does not load, you stay logged in and see a "Try again" button.</li><li>Error messages appear in your language.</li></ul><h3>New in update 27</h3><ul>
 <li><b>Read aloud by a man or a woman</b> — Settings, then "Who reads messages aloud". It applies to the Listen button in every chat. The first time, the man's voice takes a few seconds.</li></ul>
 <h3>New in update 26</h3><ul>
 <li><b>Report a user</b> — tap the chat name, then "Report this user". In a group, tap 🚩 next to the name. Only the site operator sees the report.</li>
@@ -257,7 +257,7 @@ S.he = {
   appLogo:"תמונת האפליקציה", appLogoSub:"מופיעה במסך הכניסה ולמעלה באפליקציה — אצל כולם", resetLogo:"חזרה לברירת מחדל",
   signIn:"כניסה", signUp:"הרשמה", createAccount:"יצירת חשבון", password:"סיסמה", password2:"הסיסמה שוב", pwMin:"לפחות 6 תווים",
   pwMismatch:"הסיסמאות לא זהות", forgotPw:"שכחתי סיסמה", sendReset:"שלחו לי קישור לאיפוס", resetSent:"שלחנו לך מייל עם קישור לבחירת סיסמה חדשה. כדאי לבדוק גם בספאם.",
-  badLogin:"המייל או הסיסמה לא נכונים", userExists:"המייל הזה כבר רשום — לחץ על \"כניסה\"", badEmail:"צריך להקליד מייל תקין", tryLater:"יותר מדי ניסיונות — נסה שוב בעוד כמה דקות",
+  badLogin:"המייל או הסיסמה לא נכונים", mailConfirm:"קודם צריך לפתוח את המייל ששלחנו ולאשר את הכתובת", pwSame:"הסיסמה החדשה צריכה להיות שונה מהקודמת", loadErr:"האתר לא נטען", loadErrSub:"אתה עדיין מחובר. נסה שוב בעוד רגע.", userExists:"המייל הזה כבר רשום — לחץ על \"כניסה\"", badEmail:"צריך להקליד מייל תקין", tryLater:"יותר מדי ניסיונות — נסה שוב בעוד כמה דקות",
   confirmNeeded:"החשבון נוצר. צריך לאשר במייל ואז להיכנס.", setPw:"סיסמה לכניסה", setPwSub:"כדי שתוכל להיכנס מכל טלפון עם המייל והסיסמה הזאת", pwSaved:"הסיסמה נשמרה", setNewPw:"הקלד סיסמה חדשה למטה ולחץ שמירה",
   pushTitle:"הפעלת התראות", pushSub:"התראה בטלפון על כל הודעה חדשה — גם כשהאפליקציה סגורה", pushOn:"ההתראות פעילות", pushDenied:"ההתראות חסומות — צריך לאשר אותן בהגדרות הדפדפן/הטלפון", pushUnsupported:"הדפדפן הזה לא תומך בהתראות. באייפון: קודם מוסיפים את האפליקציה למסך הבית.", pushError:"לא הצלחתי להפעיל התראות", pushTest:"רענון",
   changePic:"שינוי תמונה", removePic:"הסר תמונה",
@@ -313,7 +313,7 @@ S.he = {
   members:"{n} משתתפים", you:"אתה", error:"משהו השתבש. נסה שוב.", noChats:"עדיין אין שיחות — לחץ + כדי להתחיל",
   addContact:"הוספת איש קשר", invite:"הזמנה", contacts:"אנשי קשר", install:"התקנת האפליקציה",
   installSub:"הוספה למסך הבית — אייקון כמו אפליקציה רגילה", loading:"טוען…",
-  helpHtml:`<h3>חדש בעדכון 27</h3><ul>
+  helpHtml:`<h3>חדש בעדכון 28</h3><ul><li>האתר מתעדכן לבד: כשיש גרסה חדשה הוא נטען מחדש מעצמו, כשאתה במסך הראשי ולא כותב או באמצע שיחה.</li><li>אם האתר לא נטען, אתה נשאר מחובר ומופיע כפתור "נסה שוב".</li><li>הודעות שגיאה מופיעות בשפה שלך.</li></ul><h3>חדש בעדכון 27</h3><ul>
 <li><b>קול גבר או אישה בהקראה</b> — הגדרות ← "מי מקריא את ההודעות". חל על כפתור ההשמעה בכל השיחות. בפעם הראשונה קול הגבר לוקח כמה שניות.</li></ul>
 <h3>חדש בעדכון 26</h3><ul>
 <li><b>דיווח על משתמש</b> — לוחצים על שם השיחה ← "דיווח על המשתמש". בקבוצה, 🚩 ליד השם. הדיווח מגיע רק למפעיל האתר.</li>
