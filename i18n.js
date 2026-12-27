@@ -114,7 +114,16 @@ S.en = {
   members:"{n} members", you:"You", error:"Something went wrong. Try again.", noChats:"No chats yet — press + to start",
   addContact:"Add contact", invite:"Invite", contacts:"Contacts", install:"Install the app",
   installSub:"Add to home screen for an icon like a regular app", loading:"Loading…",
-  helpHtml:`<h3>New in update 24</h3><ul>
+  helpHtml:`<h3>New in update 26</h3><ul>
+<li><b>Report a user</b> — tap the chat name, then "Report this user". In a group, tap 🚩 next to the name. Only the site operator sees the report.</li>
+<li><b>Phone numbers are hidden</b> — group members do not see each other's numbers. In a private chat the number appears only after the other person has written to you.</li>
+<li><b>Delete your account</b> — Settings, then "Delete my account". This is final.</li></ul>
+<h3>New in update 25</h3><ul>
+<li><b>Polls, stickers and live location</b> — in the 📎 menu.</li>
+<li><b>Second language and preview before sending</b> — ⋮ in a chat, then "Second language".</li>
+<li><b>Call transcript</b> — opens after a call and is saved only on your device.</li>
+<li><b>Lock with a code</b> — in Settings. It locks the screen; it does not encrypt the data.</li></ul>
+<h3>New in update 24</h3><ul>
 <li><b>Playback speed</b> — tap ×1 next to a voice message to switch between 1, 1.5, 2 and 0.75. Your choice is remembered.</li>
 <li><b>Older messages</b> — in a long chat, scroll to the top and tap "Older messages".</li>
 <li><b>Translated lecture</b> — each sentence is translated once per language and reaches all the listeners of that language together.</li>
@@ -302,7 +311,11 @@ S.he = {
   members:"{n} משתתפים", you:"אתה", error:"משהו השתבש. נסה שוב.", noChats:"עדיין אין שיחות — לחץ + כדי להתחיל",
   addContact:"הוספת איש קשר", invite:"הזמנה", contacts:"אנשי קשר", install:"התקנת האפליקציה",
   installSub:"הוספה למסך הבית — אייקון כמו אפליקציה רגילה", loading:"טוען…",
-  helpHtml:`<h3>חדש בעדכון 25</h3><ul>
+  helpHtml:`<h3>חדש בעדכון 26</h3><ul>
+<li><b>דיווח על משתמש</b> — לוחצים על שם השיחה ← "דיווח על המשתמש". בקבוצה, 🚩 ליד השם. הדיווח מגיע רק למפעיל האתר.</li>
+<li><b>מספרי טלפון מוסתרים</b> — בקבוצה לא רואים את המספרים של האחרים. בשיחה פרטית המספר מופיע רק אחרי שהצד השני כתב לך.</li>
+<li><b>מחיקת חשבון</b> — הגדרות ← "מחיקת החשבון שלי". המחיקה סופית.</li></ul>
+<h3>חדש בעדכון 25</h3><ul>
 <li><b>סקר</b> — 📎 ← "סקר": כותבים שאלה ואפשרויות, וכל אחד רואה ומצביע בשפה שלו. לחיצה נוספת מבטלת את ההצבעה.</li>
 <li><b>מדבקות</b> — 📎 ← "מדבקות". הכיתוב מתורגם לצד השני.</li>
 <li><b>מיקום חי</b> — 📎 ← "מיקום חי", ל-15 או 60 דקות. עובד כל עוד האפליקציה פתוחה על המסך.</li>

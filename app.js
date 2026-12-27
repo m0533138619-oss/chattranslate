@@ -74,8 +74,8 @@ function RealBackend() {
     async sendCode(email) { ok(await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: APP_URL } })); },
     async verify(email, token) { const d = ok(await sb.auth.verifyOtp({ email, token, type: "email" })); uid = d.user.id; return d.user; },
     async signOut() { await sb.auth.signOut({ scope: "local" }); },
-    async getProfile() { return ok(await sb.from("profiles").select("*").eq("id", uid).maybeSingle()); },
-    async saveProfile(p) { return ok(await sb.from("profiles").upsert({ ...p, id: uid }).select().single()); },
+    async getProfile() { return ok(await sb.rpc("my_profile"))[0] || null; },
+    async saveProfile(p) { if (!ok(await sb.from("profiles").update(p).eq("id", uid).select("id")).length) ok(await sb.from("profiles").insert({ ...p, id: uid })); return ok(await sb.rpc("my_profile"))[0]; },
     async findUser(q) { return (ok(await sb.rpc("find_user", { q })) || [])[0] || null; },
     async openDirect(other, ctx) { return ok(await sb.rpc("open_direct", { other, ctx: ctx || "" })); },
     async openGroup(title, members, ctx) { return ok(await sb.rpc("open_group", { title, members, ctx: ctx || "" })); },
@@ -84,7 +84,8 @@ function RealBackend() {
       const mine = ok(await sb.from("chat_members").select("chat_id,last_read_at,pinned,cleared_at,chats(*)").eq("user_id", uid));
       const ids = mine.map(m => m.chat_id);
       if (!ids.length) return [];
-      const all = ok(await sb.from("chat_members").select("chat_id,user_id,last_read_at,profiles(id,name,lang,phone,avatar,last_seen,timezone)").in("chat_id", ids));
+      const [all, ph] = await Promise.all([sb.from("chat_members").select("chat_id,user_id,last_read_at,profiles(id,name,lang,avatar,last_seen,timezone)").in("chat_id", ids).then(ok), sb.rpc("chat_phones").then(r => Object.fromEntries((r.data || []).map(x => [x.user_id, x.phone])))]);
+      all.forEach(a => { if (a.profiles) a.profiles.phone = ph[a.user_id] || null; });
       return Promise.all(mine.map(async m => {
         const last = ok(await sb.from("messages").select("*").eq("chat_id", m.chat_id).order("created_at", { ascending: false }).limit(1))[0] || null;
         const { count } = await sb.from("messages").select("id", { count: "exact", head: true })
@@ -156,6 +157,13 @@ function RealBackend() {
     async getSettings() { const { data } = await sb.from("app_settings").select("*"); return Object.fromEntries((data || []).map(r => [r.key, r.value])); },
     async setSetting(k, v) { ok(await sb.rpc("admin_set_setting", { k, v: v || "" })); },
     async setAvatar(id, url) { ok(await sb.rpc("admin_set_avatar", { uid: id, url: url || "" })); },
+    async report(other, cid, why, txt) { ok(await sb.rpc("report_user", { other, cid, why, txt })); },
+    async adminReports() { return ok(await sb.rpc("admin_reports")); },
+    async reportDone(rid) { ok(await sb.rpc("admin_report_done", { rid })); },
+    // קודם בודקים שמותר, אחר כך הקבצים, ורק אז החשבון. אם הקבצים לא נמחקו, החשבון נשאר
+    async deleteAccount() { const can = ok(await sb.rpc("delete_account", { dry: true })); if (can !== "ok") return can; const box = sb.storage.from("media");
+      for (let i = 0; i < 200; i++) { const L = ok(await box.list(uid, { limit: 100 })); if (!L.length) break; if (!ok(await box.remove(L.map(f => uid + "/" + f.name))).length) throw new Error("files"); }
+      return ok(await sb.rpc("delete_account", { dry: false })); },
   };
 }
 
@@ -261,6 +269,8 @@ function DemoBackend() {
       created_at: new Date().toISOString(), last_seen: new Date().toISOString(), blocked: !!p.blocked, msgs: db.messages.filter(m => m.sender_id === p.id).length, chats: 1 })); },
     async getSettings() { return ls.get("demo_settings", {}); }, async setSetting(k, v) { const x = ls.get("demo_settings", {}); x[k] = v || null; ls.set("demo_settings", x); },
     async setAvatar(id, url) { const p = db.profiles[id]; if (p) { p.avatar = url || null; save(); } },
+    async report(other, cid, why, txt) { (db.reports ||= []).push({ id: rid(), reported: other, reported_name: db.profiles[other]?.name, reporter_name: me.name, reason: why, note: txt, created_at: new Date().toISOString() }); save(); },
+    async adminReports() { return db.reports || []; }, async reportDone(x) { db.reports = (db.reports || []).filter(r => r.id !== x); save(); }, async deleteAccount() { return "deleted"; },
     async setBlocked(id, b) { const p = db.profiles[id] || (id === "me" && db.profiles.me); if (p) p.blocked = b; save(); },
   };
 }
@@ -1181,8 +1191,8 @@ function renderInfo() {
           : `<a class="irow" href="${esc(safeUrl(m.media_url))}" target="_blank" rel="noopener" download="${esc(m.meta?.name || "file")}"><span>${fileIcon(m.meta?.name)}</span><span class="grow">${esc(m.meta?.name || T("file"))}<small>${fmtSize(m.meta?.size)} · ${fmtDay(m.created_at)}</small></span>⬇</a>`).join("") || `<div class="empty">${esc(T("nothingYet"))}</div>`) : ""}
       ${tab === "links" ? (links.map(({ u, m }) => `<a class="irow" href="${esc(u)}" target="_blank" rel="noopener"><span>🔗</span><span class="grow" dir="ltr" style="word-break:break-all">${esc(u)}<small>${fmtDay(m.created_at)}</small></span></a>`).join("") || `<div class="empty">${esc(T("nothingYet"))}</div>`) : ""}
     </div>
-    ${c.kind === "group" ? `<div class="icard"><div class="ah" style="margin:4px 4px 8px">${esc(T("membersTitle"))}</div>${c.members.map(mb => `<div class="irow"><span>${mb.user_id === me.id ? "⭐" : "👤"}</span><span class="grow">${esc(mb.user_id === me.id ? T("you") : nameOf(mb))}<small>${esc(langName(mb.lang))}</small></span></div>`).join("")}</div>` : ""}
-    <div class="icard"><button class="irow danger" data-a="clear"><span>🧹</span><span class="grow">${esc(T("clearChat"))}</span></button></div>
+    ${c.kind === "group" ? `<div class="icard"><div class="ah" style="margin:4px 4px 8px">${esc(T("membersTitle"))}</div>${c.members.map(mb => `<div class="irow"><span>${mb.user_id === me.id ? "⭐" : "👤"}</span><span class="grow">${esc(mb.user_id === me.id ? T("you") : nameOf(mb))}<small>${esc(langName(mb.lang))}</small></span>${mb.user_id === me.id ? "" : `<button class="ib" style="color:var(--mut)" data-a="rep" data-u="${mb.user_id}" title="${esc(T("rpBtn"))}" aria-label="${esc(T("rpBtn"))}">🚩</button>`}</div>`).join("")}</div>` : ""}
+    <div class="icard">${o ? `<button class="irow danger" data-a="rep" data-u="${o.user_id}"><span>🚩</span><span class="grow">${esc(T("rpBtn"))}</span></button>` : ""}<button class="irow danger" data-a="clear"><span>🧹</span><span class="grow">${esc(T("clearChat"))}</span></button></div>
     <div style="height:30px"></div></div>`;
   bindBack();
   const root = $(".info");
@@ -1190,6 +1200,7 @@ function renderInfo() {
     const t = e.target.closest("[data-t]"); if (t) { st.infoTab = t.dataset.t; return renderInfo(); }
     const b = e.target.closest("[data-a]"); if (!b) return; const a = b.dataset.a;
     if (a === "search") { history.back(); setTimeout(() => { st.searchOpen = true; renderChat(); }, 50); }
+    if (a === "rep") reportSheet(b.dataset.u);
     if (a === "sum") showSummary();
     if (a === "f2f") nav("f2f");
     if (a === "set") chatSettings();
@@ -1257,9 +1268,11 @@ function renderSettings() {
     <button class="btn alt" id="xlk">🔒 ${esc(T("xLock"))}</button>
     <a class="btn alt" href="privacy.html" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">${esc(T("xPriv"))}</a>
     <button class="btn alt" id="hp">❓ ${esc(T("help"))}</button>
-    <button class="btn alt" id="lo" style="color:#c62828">${esc(T("logout"))}</button></div>
+    <button class="btn alt" id="lo" style="color:#c62828">${esc(T("logout"))}</button>
+    <button class="btn alt" id="dac" style="color:#c62828">${esc(T("daBtn"))}</button></div>
     <p class="s" style="text-align:center;margin-top:16px">${esc(me.email || "")}</p><div style="height:90px"></div></div>${bottomNav("settings")}`;
   bindBack(); bindNav();
+  $("#dac").onclick = deleteSheet;
   $("#sv").onclick = async () => { try { me = { ...me, ...(await B.saveProfile({ name: $("#nm").value.trim() || me.name, phone: $("#ph").value.trim() || null, lang: $("#lg").value, email: me.email })) }; st.aiQ.clear(); st.trFail.clear();
     await setUiLang(me.lang); toast(T("save") + " ✓"); rerender(); } catch (x) { toast(x.message || T("error")); } };
   $("#spw").onclick = async () => { const p = $("#npw").value; if (p.length < 6) return toast(T("pwMin"));
@@ -1493,12 +1506,13 @@ async function renderAdmin() {
     <div class="kpis">${card(s.users, T("aUsers"))}${card(s.users_today, T("aNewToday"))}${card(s.active_today, T("aActiveToday"))}${card(s.active_week, T("aActiveWeek"))}
       ${card(s.chats, T("aChats"))}${card(s.groups, T("aGroups"))}${card(s.messages, T("aMessages"))}${card(s.messages_today, T("aMsgsToday"))}
       ${card(s.voice, T("aVoice"))}${card(s.images, T("aImages"))}${card(s.blocked, T("blocked"))}</div>
-    <h3 class="ah">${esc(T("aPerDay"))}</h3><div class="days">${days.map(d => `<div class="day1" title="${d.d}: ${d.n}"><i style="height:${d.n / mxd * 100}%"></i><span>${d.d.slice(8)}</span></div>`).join("") || "—"}</div>
+    <div id="arep"></div><h3 class="ah">${esc(T("aPerDay"))}</h3><div class="days">${days.map(d => `<div class="day1" title="${d.d}: ${d.n}"><i style="height:${d.n / mxd * 100}%"></i><span>${d.d.slice(8)}</span></div>`).join("") || "—"}</div>
     <h3 class="ah">${esc(T("aCountries"))}</h3>${bars(s.by_country || [], k => flag(k) + " " + esc(k))}
     <h3 class="ah">${esc(T("aLangs"))}</h3>${bars(s.by_lang || [], k => esc(langName(k)))}
     <h3 class="ah">${esc(T("aUsersList"))} (${users.length})</h3>
     <div style="display:flex;gap:6px;margin-bottom:8px"><input class="in" id="aq" placeholder="${esc(T("search"))}"><button class="btn alt" style="width:auto;margin:0" id="acsv">CSV</button></div>
     <div id="al">${draw("")}</div>`;
+  adminReports($("#arep"));
   $("#lgf").onchange = async e => { const f = e.target.files[0]; if (!f) return; toast(T("loading"));
     try { const img = await shrinkImage(f, 512); const url = await B.upload(img, "jpg"); await B.setSetting("logo", url);
       APP_LOGO = url; ls.set("app_logo", url); applyLogo(); toast("✓"); renderAdmin(); } catch (x) { toast(x.message || T("error")); } };

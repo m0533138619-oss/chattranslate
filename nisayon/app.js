@@ -74,8 +74,8 @@ function RealBackend() {
     async sendCode(email) { ok(await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: APP_URL } })); },
     async verify(email, token) { const d = ok(await sb.auth.verifyOtp({ email, token, type: "email" })); uid = d.user.id; return d.user; },
     async signOut() { await sb.auth.signOut({ scope: "local" }); },
-    async getProfile() { return ok(await sb.from("profiles").select("*").eq("id", uid).maybeSingle()); },
-    async saveProfile(p) { return ok(await sb.from("profiles").upsert({ ...p, id: uid }).select().single()); },
+    async getProfile() { return ok(await sb.rpc("my_profile"))[0] || null; },
+    async saveProfile(p) { if (!ok(await sb.from("profiles").update(p).eq("id", uid).select("id")).length) ok(await sb.from("profiles").insert({ ...p, id: uid })); return ok(await sb.rpc("my_profile"))[0]; },
     async findUser(q) { return (ok(await sb.rpc("find_user", { q })) || [])[0] || null; },
     async openDirect(other, ctx) { return ok(await sb.rpc("open_direct", { other, ctx: ctx || "" })); },
     async openGroup(title, members, ctx) { return ok(await sb.rpc("open_group", { title, members, ctx: ctx || "" })); },
@@ -84,7 +84,8 @@ function RealBackend() {
       const mine = ok(await sb.from("chat_members").select("chat_id,last_read_at,pinned,cleared_at,chats(*)").eq("user_id", uid));
       const ids = mine.map(m => m.chat_id);
       if (!ids.length) return [];
-      const all = ok(await sb.from("chat_members").select("chat_id,user_id,last_read_at,profiles(id,name,lang,phone,email,avatar,last_seen,timezone)").in("chat_id", ids));
+      const [all, ph] = await Promise.all([sb.from("chat_members").select("chat_id,user_id,last_read_at,profiles(id,name,lang,avatar,last_seen,timezone)").in("chat_id", ids).then(ok), sb.rpc("chat_phones").then(r => Object.fromEntries((r.data || []).map(x => [x.user_id, x.phone])))]);
+      all.forEach(a => { if (a.profiles) a.profiles.phone = ph[a.user_id] || null; });
       return Promise.all(mine.map(async m => {
         const last = ok(await sb.from("messages").select("*").eq("chat_id", m.chat_id).order("created_at", { ascending: false }).limit(1))[0] || null;
         const { count } = await sb.from("messages").select("id", { count: "exact", head: true })
