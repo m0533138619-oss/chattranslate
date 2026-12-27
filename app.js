@@ -754,9 +754,9 @@ function bubble(m) {
     if (!m.text && m.meta?.tx === "pending") body += `<div class="mut" style="margin-top:4px"><span class="typingdots"><i></i><i></i><i></i></span> ${esc(T("transcribing"))}</div>`;
     if (!m.text && m.meta?.tx === "failed" && mine) body += `<button class="retry" data-retx="${m.id}">⚠️ ${esc(T("txFailed"))} · ${esc(T("retry"))}</button>`;
     // התרגום בקול של השולח: רק אם הוא אישר, ורק להודעה בשפה אחרת
-    const vu = safeUrl(m.meta?.vo?.[me.lang] || "");
-    if (!mine && vu) body += `<div class="vrow"><span title="${esc(T("voTitle"))}">🗣</span><audio controls preload="none" src="${esc(vu)}"></audio></div>`;
-    else if (!mine && m.meta?.vc && m.text && m.src_lang && m.src_lang.slice(0, 2) !== me.lang.slice(0, 2)) body += `<button class="retry vobtn" data-vo="${m.id}" ${st.vo?.[m.id] ? "disabled" : ""}>🗣 ${esc(st.vo?.[m.id] ? T("voWork") : T("voBtn", { name: nameOf(cur?.members.find(x => x.user_id === m.sender_id)) || "" }))}</button>`; }
+    const vl = voLang(m), vu = safeUrl(m.meta?.vo?.[vl] || "");
+    if ((!mine || self) && vu) body += `<div class="vrow"><span title="${esc(T("voTitle"))}">🗣</span><audio controls preload="none" src="${esc(vu)}"></audio></div>`;
+    else if ((!mine || self) && m.meta?.vc && m.text && m.src_lang && m.src_lang.slice(0, 2) !== vl.slice(0, 2)) body += `<button class="retry vobtn" data-vo="${m.id}" ${st.vo?.[m.id] ? "disabled" : ""}>🗣 ${esc(st.vo?.[m.id] ? T("voWork") : self ? T("voSelf", { lang: langName(vl) }) : T("voBtn", { name: nameOf(cur?.members.find(x => x.user_id === m.sender_id)) || "" }))}</button>`; }
   if (m.kind === "location") { const { lat, lng } = m.meta || {};
     body += `<a href="https://www.google.com/maps?q=${+lat || 0},${+lng || 0}" target="_blank" rel="noopener">📍 ${esc(T("openMap"))}</a><div class="orig" style="border:0">${(+lat).toFixed(5)}, ${(+lng).toFixed(5)}</div>`; }
   if (m.kind === "task") { const d = m.meta?.done;
@@ -1080,7 +1080,7 @@ async function stopRec(send) {
   const blob = new Blob(R.chunks, { type: R.mime }); const c = cur;
   try {
     const url = await B.upload(blob, R.mime.includes("mp4") ? "m4a" : R.mime.includes("ogg") ? "ogg" : "webm");
-    const m = await sendMsg({ chat_id: c.id, kind: "voice", text: "", src_lang: me.lang, translations: {}, media_url: url, meta: { tx: "pending", ...(prefs.myVoice ? { vc: true } : {}) } });
+    const m = await sendMsg({ chat_id: c.id, kind: "voice", text: "", src_lang: me.lang, translations: {}, media_url: url, meta: { tx: "pending", ...(prefs.myVoice || c.kind === "self" ? { vc: true } : {}) } });
     st.blobs[m.id] = blob; addMsg(m); transcribe(m, c); if (prefs.myVoice === undefined && c.kind !== "self") askMyVoice(m);
   } catch (e) { console.error(e); toast(T("error")); }
 }
@@ -1093,14 +1093,16 @@ function askMyVoice(m) {
 }
 function wavOf(pcm, rate) { const b = new Uint8Array(44 + pcm.length), d = new DataView(b.buffer), w = (o, t) => [...t].forEach((c, i) => b[o + i] = c.charCodeAt(0));
   w(0, "RIFF"); d.setUint32(4, 36 + pcm.length, true); w(8, "WAVEfmt "); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, rate, true); d.setUint32(28, rate * 2, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true); w(36, "data"); d.setUint32(40, pcm.length, true); b.set(pcm, 44); return new Blob([b], { type: "audio/wav" }); }
+// ב"המתרגם שלי" שומעים את עצמך בשפת היעד. בשיחה רגילה שומעים את השני בשפה שלך
+const voLang = m => cur?.kind === "self" && m.sender_id === me.id ? (cur.self_target_lang || "en") : me.lang;
 // נוצר פעם אחת לכל שפה ונשמר בהודעה, ולכן השמעה חוזרת לא עולה כלום
 async function voiceOver(m) {
-  if (!m || st.vo?.[m.id]) return; const lang = me.lang; (st.vo ||= {})[m.id] = 1; renderMsgs();
+  if (!m || st.vo?.[m.id]) return; const lang = voLang(m); (st.vo ||= {})[m.id] = 1; renderMsgs();
   try { const wav = await toWav(await (await fetch(m.media_url)).blob()); const r = await B.voiceOver(m.id, lang, await blobB64(wav.slice(44)));
     const url = await B.upload(wavOf(Uint8Array.from(atob(r.pcm), c => c.charCodeAt(0)), 24000), "wav"); const x = msgs.find(y => y.id === m.id) || m;
     x.meta = { ...(x.meta || {}), vo: { ...(x.meta?.vo || {}), [lang]: url } }; delete st.vo[m.id]; renderMsgs(); $(`#m-${CSS.escape(m.id)} audio[src="${CSS.escape(url)}"]`)?.play().catch(() => {});
     B.updateMessage(m.id, { meta: x.meta }).catch(e => console.error(e));
-  } catch (e) { console.error(e); delete st.vo[m.id]; renderMsgs(); toast(T("voFail")); if (msgText(m, cur)) speak(msgText(m, cur), lang); }
+  } catch (e) { console.error(e); delete st.vo[m.id]; renderMsgs(); toast(T("voFail")); const tx = m.translations?.[lang] || msgText(m, cur); if (tx) speak(tx, lang); }
 }
 // תמלול ותרגום של הודעה קולית (אחרי שכבר נשלחה)
 async function transcribe(m, c) {
