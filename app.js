@@ -126,6 +126,7 @@ function RealBackend() {
       const { data, error } = await Promise.race([call, to]);
       if (error) throw error; if (data?.error) throw new Error(data.error); return data;
     },
+    async voiceOver(message_id, lang, pcm) { const { data, error } = await sb.functions.invoke("voiceover", { body: { message_id, lang, pcm } }); if (error) throw error; if (!data?.pcm) throw new Error(data?.error || "voice"); return data; },
     async react(mid, e) { return ok(await sb.rpc("react", { mid, e })); },
     async schedule(row) { return ok(await sb.from("scheduled_messages").insert(row).select().single()); },
     async listSched(chatId) { return ok(await sb.from("scheduled_messages").select("*").eq("chat_id", chatId).order("send_at")); },
@@ -221,6 +222,7 @@ function DemoBackend() {
     async schedule(row) { const x = { id: rid(), ...row }; (db.sched ||= []).push(x); save(); setTimeout(async () => { if (!(db.sched || []).some(y => y.id === x.id)) return; db.sched = db.sched.filter(y => y.id !== x.id); save();
       const m = await this.sendMessage({ chat_id: x.chat_id, kind: "text", text: x.text, src_lang: x.src_lang, translations: x.translations, meta: { sched: true } }); H?.msg(m, "INSERT"); }, Math.max(1000, new Date(x.send_at) - Date.now())); return x; },
     async listSched(chatId) { return (db.sched || []).filter(x => x.chat_id === chatId); }, async delSched(id) { db.sched = (db.sched || []).filter(x => x.id !== id); save(); },
+    async voiceOver(id, lang, pcm) { await sleep(300); return { pcm }; },
     async ai(action, b) {
       await sleep(450);
       if (action === "translate") { const tr = {}; (b.targets || []).forEach(l => tr[l] = l === b.src_hint ? b.text : fake(b.text, l));
@@ -750,7 +752,11 @@ function bubble(m) {
   if (m.kind === "image") body += `<img src="${esc(safeUrl(m.media_url))}" loading="lazy" alt="" data-view="${esc(safeUrl(m.media_url))}">`;
   if (m.kind === "voice") { body += `<div class="vrow"><audio controls preload="metadata" src="${esc(safeUrl(m.media_url))}"></audio><button class="spd" data-spd title="${esc(T("ttsRate"))}">×${prefs.speed || 1}</button></div>`;
     if (!m.text && m.meta?.tx === "pending") body += `<div class="mut" style="margin-top:4px"><span class="typingdots"><i></i><i></i><i></i></span> ${esc(T("transcribing"))}</div>`;
-    if (!m.text && m.meta?.tx === "failed" && mine) body += `<button class="retry" data-retx="${m.id}">⚠️ ${esc(T("txFailed"))} · ${esc(T("retry"))}</button>`; }
+    if (!m.text && m.meta?.tx === "failed" && mine) body += `<button class="retry" data-retx="${m.id}">⚠️ ${esc(T("txFailed"))} · ${esc(T("retry"))}</button>`;
+    // התרגום בקול של השולח: רק אם הוא אישר, ורק להודעה בשפה אחרת
+    const vu = safeUrl(m.meta?.vo?.[me.lang] || "");
+    if (!mine && vu) body += `<div class="vrow"><span title="${esc(T("voTitle"))}">🗣</span><audio controls preload="none" src="${esc(vu)}"></audio></div>`;
+    else if (!mine && m.meta?.vc && m.text && m.src_lang && m.src_lang.slice(0, 2) !== me.lang.slice(0, 2)) body += `<button class="retry vobtn" data-vo="${m.id}" ${st.vo?.[m.id] ? "disabled" : ""}>🗣 ${esc(st.vo?.[m.id] ? T("voWork") : T("voBtn", { name: nameOf(cur?.members.find(x => x.user_id === m.sender_id)) || "" }))}</button>`; }
   if (m.kind === "location") { const { lat, lng } = m.meta || {};
     body += `<a href="https://www.google.com/maps?q=${+lat || 0},${+lng || 0}" target="_blank" rel="noopener">📍 ${esc(T("openMap"))}</a><div class="orig" style="border:0">${(+lat).toFixed(5)}, ${(+lng).toFixed(5)}</div>`; }
   if (m.kind === "task") { const d = m.meta?.done;
@@ -821,6 +827,7 @@ async function msgClick(e) {
   const rt = e.target.closest("[data-retry]"); if (rt) { const m = msgs.find(x => x.id === rt.dataset.retry);
     const self = cur.kind === "self"; const lang = self ? (m.src_lang && m.src_lang !== me.lang ? me.lang : (cur.self_target_lang || "en")) : me.lang;
     st.trFail.delete(m.id + lang); renderMsgs(); return; }
+  const vo = e.target.closest("[data-vo]"); if (vo) return voiceOver(msgs.find(x => x.id === vo.dataset.vo));
   const rx = e.target.closest("[data-retx]"); if (rx) { const m = msgs.find(x => x.id === rx.dataset.retx); m.meta = { ...(m.meta || {}), tx: "pending" }; renderMsgs(); transcribe(m, cur); return; }
   const iv = e.target.closest("[data-view]"); if (iv) return openViewer(iv.dataset.view);
   const tb = e.target.closest("[data-task]"); if (tb) { const m = msgs.find(x => x.id === tb.dataset.task);
@@ -1073,9 +1080,27 @@ async function stopRec(send) {
   const blob = new Blob(R.chunks, { type: R.mime }); const c = cur;
   try {
     const url = await B.upload(blob, R.mime.includes("mp4") ? "m4a" : R.mime.includes("ogg") ? "ogg" : "webm");
-    const m = await sendMsg({ chat_id: c.id, kind: "voice", text: "", src_lang: me.lang, translations: {}, media_url: url, meta: { tx: "pending" } });
-    st.blobs[m.id] = blob; addMsg(m); transcribe(m, c);
+    const m = await sendMsg({ chat_id: c.id, kind: "voice", text: "", src_lang: me.lang, translations: {}, media_url: url, meta: { tx: "pending", ...(prefs.myVoice ? { vc: true } : {}) } });
+    st.blobs[m.id] = blob; addMsg(m); transcribe(m, c); if (prefs.myVoice === undefined && c.kind !== "self") askMyVoice(m);
   } catch (e) { console.error(e); toast(T("error")); }
+}
+// שואלים את השולח פעם אחת אם מותר להשמיע את התרגום בקול שלו. אפשר לשנות בהגדרות
+function askMyVoice(m) {
+  sheet(`<h2>🗣 ${esc(T("voAsk"))}</h2><p class="sub">${esc(T("voAskSub"))}</p><button class="btn" id="voy">${esc(T("voYes"))}</button><button class="btn alt" id="von" style="margin-top:8px">${esc(T("voNo"))}</button>`, o => {
+    const set = v => { prefs.myVoice = v; savePrefs(); closeSheet(); };
+    $("#voy", o).onclick = () => { set(true); const x = msgs.find(y => y.id === m.id) || m; x.meta = m.meta = { ...(x.meta || {}), vc: true }; B.updateMessage(m.id, { meta: x.meta }).catch(e => console.error(e)); };
+    $("#von", o).onclick = () => set(false); });
+}
+function wavOf(pcm, rate) { const b = new Uint8Array(44 + pcm.length), d = new DataView(b.buffer), w = (o, t) => [...t].forEach((c, i) => b[o + i] = c.charCodeAt(0));
+  w(0, "RIFF"); d.setUint32(4, 36 + pcm.length, true); w(8, "WAVEfmt "); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, rate, true); d.setUint32(28, rate * 2, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true); w(36, "data"); d.setUint32(40, pcm.length, true); b.set(pcm, 44); return new Blob([b], { type: "audio/wav" }); }
+// נוצר פעם אחת לכל שפה ונשמר בהודעה, ולכן השמעה חוזרת לא עולה כלום
+async function voiceOver(m) {
+  if (!m || st.vo?.[m.id]) return; const lang = me.lang; (st.vo ||= {})[m.id] = 1; renderMsgs();
+  try { const wav = await toWav(await (await fetch(m.media_url)).blob()); const r = await B.voiceOver(m.id, lang, await blobB64(wav.slice(44)));
+    const url = await B.upload(wavOf(Uint8Array.from(atob(r.pcm), c => c.charCodeAt(0)), 24000), "wav"); const x = msgs.find(y => y.id === m.id) || m;
+    x.meta = { ...(x.meta || {}), vo: { ...(x.meta?.vo || {}), [lang]: url } }; delete st.vo[m.id]; renderMsgs(); $(`#m-${CSS.escape(m.id)} audio[src="${CSS.escape(url)}"]`)?.play().catch(() => {});
+    B.updateMessage(m.id, { meta: x.meta }).catch(e => console.error(e));
+  } catch (e) { console.error(e); delete st.vo[m.id]; renderMsgs(); toast(T("voFail")); if (msgText(m, cur)) speak(msgText(m, cur), lang); }
 }
 // תמלול ותרגום של הודעה קולית (אחרי שכבר נשלחה)
 async function transcribe(m, c) {
@@ -1241,6 +1266,7 @@ function renderSettings() {
     <div class="f" style="margin-top:12px"><label>🚫 ${esc(T("neverTr"))}</label><small style="color:var(--mut);display:block;margin-bottom:6px">${esc(T("neverTrSub"))}</small>
       <div class="chips" id="nvl">${(prefs.never || []).map(l => `<button data-nv="${l}">${esc(langName(l))} ✕</button>`).join("")}</div>
       <div style="display:flex;gap:6px">${langSelect("nva", "en")}<button class="btn alt" style="width:auto;margin:0" id="nvb">${esc(T("add"))}</button></div></div>
+    <label class="chk"><input type="checkbox" id="pmv" ${prefs.myVoice ? "checked" : ""}><span class="grow">🗣 ${esc(T("voSet"))}<small style="display:block;color:var(--mut)">${esc(T("voAskSub"))}</small></span></label>
     <label class="chk"><input type="checkbox" id="psr" ${prefs.smartReplies !== false ? "checked" : ""}><span class="grow">💡 ${esc(T("smartReplies"))}<small style="display:block;color:var(--mut)">${esc(T("smartRepliesSub"))}</small></span></label>
     </div><div class="scard"><h4>🎨 ${esc(T("secLook"))}</h4><div class="f"><label>${esc(T("theme"))}</label><div class="themes" id="thm">${Object.entries(THEMES).map(([k, t]) => `<button data-th="${k}" class="${prefs.theme === k ? "on" : ""}" style="background:${t[3]}"></button>`).join("")}</div></div>
     <label class="chk"><input type="checkbox" id="pdk" ${prefs.dark ? "checked" : ""}><span>🌙 ${esc(T("darkMode"))}</span></label>
@@ -1260,6 +1286,7 @@ function renderSettings() {
       me = { ...me, ...(await B.saveProfile({ name: me.name, phone: me.phone, email: me.email, lang: me.lang, avatar: url })) }; renderSettings(); toast("✓"); } catch (x) { toast(x.message || T("error")); } };
   $("#pb").onchange = e => { prefs.back = e.target.checked; savePrefs(); };
   $("#pc").onchange = e => { prefs.culture = e.target.checked; savePrefs(); };
+  $("#pmv").onchange = e => { prefs.myVoice = e.target.checked; savePrefs(); };
   $("#psr").onchange = e => { prefs.smartReplies = e.target.checked; savePrefs(); };
   $("#nvb").onclick = () => { const l = $("#nva").value; if (!prefs.never.includes(l)) prefs.never.push(l); savePrefs(); renderSettings(); };
   $("#nvl").onclick = e => { const b = e.target.closest("[data-nv]"); if (!b) return; prefs.never = prefs.never.filter(x => x !== b.dataset.nv); savePrefs(); renderSettings(); };
