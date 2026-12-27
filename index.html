@@ -292,7 +292,8 @@ video.cam{width:100%;height:100%;object-fit:cover;background:#000}
 .cap.them{background:#fff;color:#111;align-self:flex-start;padding-inline-end:38px}.cap.them b{font-size:18px;display:block}.cap.them i{display:block;color:#666;font-size:13px;margin-top:3px}
 .cap.them .ib.sm{position:absolute;inset-inline-end:4px;top:4px;width:30px;height:30px;font-size:15px}
 .cap.me{background:rgba(255,255,255,.14);align-self:flex-end;font-size:14px}.cap.me small{display:block;opacity:.7;font-size:11px}.cap.me i{display:block;opacity:.8;font-size:13px}
-.callopt{display:flex;align-items:center;justify-content:space-between;font-size:14px;padding:4px 4px 10px}
+.lvbar{margin:6px 0;padding:10px 14px;border-radius:14px;background:rgba(255,255,255,.14);font-size:15px;line-height:1.45}.lvbar[hidden]{display:none}.lvbar.ask{background:#fff;color:#1e1b2e;font-size:17px}.lvbar p{margin:0 0 10px}.lvbar div{display:flex;gap:10px;align-items:center}.lvbar .r{justify-content:space-between}.lvbar button{min-height:44px;padding:8px 16px;border:0;border-radius:12px;background:#ede9fe;color:#4c1d95;font:inherit;font-weight:700}.lvbar.ask button{flex:1}.lvbar.ask button[data-lva="1"]{background:#5b21b6;color:#fff}
+.callopt{display:flex;align-items:center;justify-content:space-between;font-size:14px;padding:4px 4px 10px;flex-wrap:wrap;gap:4px 14px}
 .callme{font-size:22px;opacity:.5;transition:.1s}.callme.talk{opacity:1;transform:scale(1.25)}
 .callwait{display:flex;align-items:center;gap:10px;background:#fde047;color:#1f1500;border-radius:16px;padding:12px 16px;margin:0 0 8px;font-size:18px;font-weight:700;position:relative;z-index:1}.callwait[hidden]{display:none}.callwait span{flex:1;white-space:pre-line;min-width:0;overflow-wrap:anywhere}.callwait i{width:12px;height:12px;border-radius:50%;background:#b45309;flex:none;animation:cwp 1s infinite alternate}@keyframes cwp{to{opacity:.25;transform:scale(.7)}}.callov.vid .callwait{margin:0 12px 8px}
 .callmem{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:8px}.callmem span{background:rgba(255,255,255,.16);border-radius:20px;padding:4px 10px;font-size:13px}.cap .capn{display:block;color:#6d28d9;font-weight:700;font-size:12px}
@@ -453,6 +454,7 @@ html.dark .ncard b,html.dark .ctime b{color:#cbb8ff}
 <script src="i18n.js"></script><script src="langs-start.js"></script>
 <script src="extras.js"></script>
 <script src="account.js"></script>
+<script src="live.js"></script>
 <script src="tts.js"></script>
 <script src="app.js"></script>
 </body>
