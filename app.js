@@ -167,6 +167,7 @@ function RealBackend() {
     async setAvatar(id, url) { ok(await sb.rpc("admin_set_avatar", { uid: id, url: url || "" })); },
     async report(other, cid, why, txt) { ok(await sb.rpc("report_user", { other, cid, why, txt })); },
     async adminReports() { return ok(await sb.rpc("admin_reports")); },
+    async adminFiles() { return ok(await sb.rpc("admin_files")).map(f => ({ ...f, url: sb.storage.from(f.bucket).getPublicUrl(f.name).data.publicUrl })); },
     async reportDone(rid) { ok(await sb.rpc("admin_report_done", { rid })); },
     // קודם בודקים שמותר, אחר כך הקבצים, ורק אז החשבון. אם הקבצים לא נמחקו, החשבון נשאר
     async deleteAccount() { const can = ok(await sb.rpc("delete_account", { dry: true })); if (can !== "ok") return can; const box = sb.storage.from("media");
@@ -278,7 +279,7 @@ function DemoBackend() {
     async getSettings() { return ls.get("demo_settings", {}); }, async setSetting(k, v) { const x = ls.get("demo_settings", {}); x[k] = v || null; ls.set("demo_settings", x); },
     async setAvatar(id, url) { const p = db.profiles[id]; if (p) { p.avatar = url || null; save(); } },
     async report(other, cid, why, txt) { (db.reports ||= []).push({ id: rid(), reported: other, reported_name: db.profiles[other]?.name, reporter_name: me.name, reason: why, note: txt, created_at: new Date().toISOString() }); save(); },
-    async adminReports() { return db.reports || []; }, async reportDone(x) { db.reports = (db.reports || []).filter(r => r.id !== x); save(); }, async deleteAccount() { return "deleted"; },
+    async adminReports() { return db.reports || []; }, async adminFiles() { return []; }, async reportDone(x) { db.reports = (db.reports || []).filter(r => r.id !== x); save(); }, async deleteAccount() { return "deleted"; },
     async setBlocked(id, b) { const p = db.profiles[id] || (id === "me" && db.profiles.me); if (p) p.blocked = b; save(); },
   };
 }
@@ -1509,7 +1510,7 @@ async function renderAdmin() {
     <h3 class="ah">${esc(T("aUsersList"))} (${users.length})</h3>
     <div style="display:flex;gap:6px;margin-bottom:8px"><input class="in" id="aq" placeholder="${esc(T("search"))}"><button class="btn alt" style="width:auto;margin:0" id="acsv">CSV</button></div>
     <div id="al">${draw("")}</div>`;
-  adminReports($("#arep"));
+  adminReports($("#arep")); backupUi($("#arep"));
   $("#lgf").onchange = async e => { const f = e.target.files[0]; if (!f) return; toast(T("loading"));
     try { const img = await shrinkImage(f, 512); const url = await B.upload(img, "jpg"); await B.setSetting("logo", url);
       APP_LOGO = url; ls.set("app_logo", url); applyLogo(); toast("✓"); renderAdmin(); } catch (x) { toast(errT(x)); } };
