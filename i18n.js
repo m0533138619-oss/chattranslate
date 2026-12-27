@@ -20,7 +20,7 @@ S.en = {
   correctedBy:"Corrected by {name}", wrongTr:"Wrong translation", correct:"Correct / note", pronounce:"How to pronounce", wordLookup:"Word meaning", linkSum:"Summarize link",
   improve:"Improve / tone", improveSub:"Rewrite your message before sending — in your own language. The translation follows.", toneFix:"Fix mistakes and clarify", toneFormal:"Formal", toneFriendly:"Friendly", toneRespect:"Very respectful", useIt:"Use this", writeFirst:"Write a message first",
   trDisplay:"Translation display", modeTr:"Translation only", modeBoth:"Translation + original", modeOff:"No translation (original only)", ttsTitle:"Read-aloud voice", ttsRate:"Speed", ttsVoice:"Voice", auto:"Automatic", test:"Test",
-  editMsg:"Edit message", saveEdit:"Save and translate again", editSaved:"The message was updated", edited:"edited", deleteAll:"Delete for everyone", deleteAllQ:"Delete this message for everyone?", deleteAllSub:"It will disappear for you and for everyone in the chat. This cannot be undone.", msgDeleted:"This message was deleted", youDeleted:"You deleted this message", archive:"Archive", archiveSub:"Chats you archived. Tap to go back", toArchive:"Move to archive", unarchive:"Take out of archive", archived:"Moved to archive", unarchived:"Taken out of archive",
+  olderMsgs:"Older messages", editMsg:"Edit message", saveEdit:"Save and translate again", editSaved:"The message was updated", edited:"edited", deleteAll:"Delete for everyone", deleteAllQ:"Delete this message for everyone?", deleteAllSub:"It will disappear for you and for everyone in the chat. This cannot be undone.", msgDeleted:"This message was deleted", youDeleted:"You deleted this message", archive:"Archive", archiveSub:"Chats you archived. Tap to go back", toArchive:"Move to archive", unarchive:"Take out of archive", archived:"Moved to archive", unarchived:"Taken out of archive",
   exportChat:"Export chat to a file", dictate:"Dictate into the text box", noDictation:"Dictation is not supported on this device", speakNow:"Speak now…",
   domainTitle:"Field of the conversation:", domainPrefix:"Field:", domains:["Medical","Business","Construction","Legal","Technology","Family","Studies","Shopping","Travel"],
   requests:"Requests", requestsSub:"Messages from people who are not in your contacts. Reply or save them to move them to your chats.", notContact:"Not in your contacts", saveContact:"Save contact", missedN:"You missed {n} messages",
@@ -114,7 +114,12 @@ S.en = {
   members:"{n} members", you:"You", error:"Something went wrong. Try again.", noChats:"No chats yet — press + to start",
   addContact:"Add contact", invite:"Invite", contacts:"Contacts", install:"Install the app",
   installSub:"Add to home screen for an icon like a regular app", loading:"Loading…",
-  helpHtml:`<h3>New in update 23</h3><ul>
+  helpHtml:`<h3>New in update 24</h3><ul>
+<li><b>Playback speed</b> — tap ×1 next to a voice message to switch between 1, 1.5, 2 and 0.75. Your choice is remembered.</li>
+<li><b>Older messages</b> — in a long chat, scroll to the top and tap "Older messages".</li>
+<li><b>Translated lecture</b> — each sentence is translated once per language and reaches all the listeners of that language together.</li>
+<li><b>Your language from the first screen</b> — the welcome and login screens open in 10 languages, before signing up.</li></ul>
+<h3>New in update 23</h3><ul>
 <li><b>No silent buttons</b> — when something is missing (text, people, a code), the app says what is missing and moves to that field.</li>
 <li><b>Glossary</b> — a word you typed in the chat settings is kept when you press Save, even without pressing Add.</li>
 <li><b>Going to a message</b> — tapping a quoted or pinned message always shows clearly which message it is.</li>
@@ -203,7 +208,7 @@ S.he = {
   correctedBy:"תוקן ע\"י {name}", wrongTr:"התרגום לא נכון", correct:"תיקון / הערה", pronounce:"איך מבטאים", wordLookup:"פירוש מילה", linkSum:"סיכום הקישור",
   improve:"שיפור / טון", improveSub:"שכתוב ההודעה לפני שליחה — בשפה שלך. התרגום יוצא לפי הנוסח החדש.", toneFix:"תיקון שגיאות והבהרה", toneFormal:"רשמי", toneFriendly:"ידידותי", toneRespect:"מכבד מאוד", useIt:"להשתמש בזה", writeFirst:"קודם כתוב הודעה",
   trDisplay:"תצוגת תרגום", modeTr:"תרגום בלבד", modeBoth:"תרגום + מקור", modeOff:"בלי תרגום (רק מקור)", ttsTitle:"קול ההקראה", ttsRate:"מהירות", ttsVoice:"קול", auto:"אוטומטי", test:"בדיקה",
-  editMsg:"עריכת ההודעה", saveEdit:"שמירה ותרגום מחדש", editSaved:"ההודעה עודכנה", edited:"נערך", deleteAll:"מחיקה אצל כולם", deleteAllQ:"למחוק את ההודעה אצל כולם?", deleteAllSub:"ההודעה תיעלם אצלך ואצל כל מי שבשיחה. אי אפשר לבטל את זה.", msgDeleted:"ההודעה נמחקה", youDeleted:"מחקת את ההודעה הזאת", archive:"ארכיון", archiveSub:"שיחות שהעברת לארכיון. לחיצה כדי לחזור", toArchive:"העברה לארכיון", unarchive:"הוצאה מהארכיון", archived:"הועבר לארכיון", unarchived:"הוצא מהארכיון",
+  olderMsgs:"הודעות ישנות יותר", editMsg:"עריכת ההודעה", saveEdit:"שמירה ותרגום מחדש", editSaved:"ההודעה עודכנה", edited:"נערך", deleteAll:"מחיקה אצל כולם", deleteAllQ:"למחוק את ההודעה אצל כולם?", deleteAllSub:"ההודעה תיעלם אצלך ואצל כל מי שבשיחה. אי אפשר לבטל את זה.", msgDeleted:"ההודעה נמחקה", youDeleted:"מחקת את ההודעה הזאת", archive:"ארכיון", archiveSub:"שיחות שהעברת לארכיון. לחיצה כדי לחזור", toArchive:"העברה לארכיון", unarchive:"הוצאה מהארכיון", archived:"הועבר לארכיון", unarchived:"הוצא מהארכיון",
   exportChat:"ייצוא השיחה לקובץ", dictate:"הכתבה לתיבת הטקסט", noDictation:"הכתבה לא נתמכת במכשיר הזה", speakNow:"דבר עכשיו…",
   domainTitle:"תחום השיחה:", domainPrefix:"תחום:", domains:["רפואה","עסקים","בנייה","משפטים","טכנולוגיה","משפחה","לימודים","קניות","נסיעות"],
   requests:"בקשות", requestsSub:"הודעות מאנשים שלא באנשי הקשר שלך. ענה או שמור אותם — והם יעברו לצ'אטים.", notContact:"לא באנשי הקשר שלך", saveContact:"שמור איש קשר", missedN:"פספסת {n} הודעות",
@@ -297,7 +302,12 @@ S.he = {
   members:"{n} משתתפים", you:"אתה", error:"משהו השתבש. נסה שוב.", noChats:"עדיין אין שיחות — לחץ + כדי להתחיל",
   addContact:"הוספת איש קשר", invite:"הזמנה", contacts:"אנשי קשר", install:"התקנת האפליקציה",
   installSub:"הוספה למסך הבית — אייקון כמו אפליקציה רגילה", loading:"טוען…",
-  helpHtml:`<h3>חדש בעדכון 23</h3><ul>
+  helpHtml:`<h3>חדש בעדכון 24</h3><ul>
+<li><b>מהירות השמעה</b> — לוחצים על ×1 ליד הודעה קולית ועוברים בין 1, ‏1.5, ‏2 ו־0.75. הבחירה נשמרת.</li>
+<li><b>הודעות ישנות</b> — בשיחה ארוכה גוללים למעלה ולוחצים "הודעות ישנות יותר".</li>
+<li><b>הרצאה מתורגמת</b> — כל משפט מתורגם פעם אחת לכל שפה, ומגיע יחד לכל המאזינים בשפה הזאת.</li>
+<li><b>השפה שלך כבר מהמסך הראשון</b> — מסכי הפתיחה והכניסה מוצגים ב־10 שפות, עוד לפני ההרשמה.</li></ul>
+<h3>חדש בעדכון 23</h3><ul>
 <li><b>אין כפתורים שותקים</b> — כשחסר משהו (טקסט, אנשים, קוד), האפליקציה אומרת מה חסר ועוברת לשדה הזה.</li>
 <li><b>מילון</b> — מילה שכתבת בהגדרות השיחה נשמרת כשלוחצים שמירה, גם בלי ללחוץ על הוספה.</li>
 <li><b>מעבר להודעה</b> — לחיצה על הודעה מצוטטת או נעוצה תמיד מראה בבירור איזו הודעה זו.</li>

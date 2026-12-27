@@ -23,27 +23,32 @@ async function setUiLang(lang) {
   document.documentElement.dir = RTL.includes(lang) ? "rtl" : "ltr";
   if (S[lang]) { UI = S[lang]; return; }
   const cached = ls.get("ui_" + lang);
-  UI = cached ? { ...S.en, ...cached } : S.en;
+  const pre = window.PRE?.[lang] || {}; UI = { ...S.en, ...pre, ...(cached || {}) };
   if (cached?._v === UIV() || DEMO || !me) return;
   translateUi(lang, cached || {});
 }
 // גרסת הטקסטים — כשמוסיפים טקסטים חדשים, השפות האחרות מתורגמות מחדש (גם ההוראות)
-const UIV = () => Object.keys(S.en).length + ":" + JSON.stringify(S.en).length;
+const uiEn = () => { const { helpHtml, ...o } = S.en; return o; }, UIV = () => Object.keys(uiEn()).length + ":" + JSON.stringify(uiEn()).length;
 async function translateUi(lang, have) {
   if (st.uiBusy === lang) return; st.uiBusy = lang;
-  const src = { ...S.en }; const help = String(src.helpHtml || ""); delete src.helpHtml;
-  const parts = help.split(/(?=<h3>)/).filter(Boolean); const chunks = []; let curC = {}, n = 0;
-  for (const [k, v] of Object.entries(src)) { if (have._v && have[k] !== undefined && have._en?.[k] === v) continue; const l = JSON.stringify(v).length;
+  const pre = window.PRE?.[lang] || {}, src = uiEn(), chunks = []; let curC = {}, n = 0;
+  for (const [k, v] of Object.entries(src)) { if (pre[k] !== undefined || (have._v && have[k] !== undefined && have._en?.[k] === v)) continue; const l = JSON.stringify(v).length;
     if (n + l > 2800 && n) { chunks.push(curC); curC = {}; n = 0; } curC[k] = v; n += l; }
   if (n) chunks.push(curC);
-  parts.forEach((p, i) => chunks.push({ ["help_" + i]: p }));
   const out = { ...have }; let ok = true, i = 0;
   const work = async () => { while (i < chunks.length) { const ch = chunks[i++];
     try { const r = await B.ai("ui", { lang, strings: ch }); Object.keys(ch).forEach(k => { if (r?.[k] !== undefined && typeof r[k] === typeof ch[k]) out[k] = r[k]; }); } catch (e) { ok = false; } } };
   await Promise.all([work(), work(), work()]);
-  const hp = parts.map((p, j) => out["help_" + j] || p); parts.forEach((_, j) => delete out["help_" + j]); out.helpHtml = hp.join("");
   if (ok) { out._v = UIV(); out._en = Object.fromEntries(Object.entries(src).filter(([, v]) => typeof v === "string")); }
-  ls.set("ui_" + lang, out); st.uiBusy = null; if (uiLang === lang) { UI = { ...S.en, ...out }; rerender(); }
+  ls.set("ui_" + lang, out); st.uiBusy = null; if (uiLang === lang) { UI = { ...S.en, ...pre, ...out }; rerender(); }
+}
+// ההוראות ארוכות: מתורגמות רק כשפותחים אותן, וכל פרק נשמר ומתורגם פעם אחת
+async function translateHelp() {
+  const lang = uiLang; if (S[lang] || DEMO || !me || st.helpBusy) return; const parts = String(S.en.helpHtml || "").split(/(?=<h3>)/).filter(Boolean), have = ls.get("help_" + lang, {});
+  const put = () => { if (uiLang === lang) UI = { ...UI, helpHtml: parts.map(p => have[p.slice(0, 60) + p.length] || p).join("") }; }; put();
+  const todo = parts.filter(p => !have[p.slice(0, 60) + p.length]); if (!todo.length) return; st.helpBusy = true; let i = 0;
+  const work = async () => { while (i < todo.length && view === "help") { const p = todo[i++]; try { const r = await B.ai("ui", { lang, strings: { h: p } }); if (typeof r?.h === "string") have[p.slice(0, 60) + p.length] = r.h; } catch (e) { console.warn(e); } } };
+  await Promise.all([work(), work()]); ls.set("help_" + lang, have); st.helpBusy = false; put(); if (view === "help" && uiLang === lang) { const y = $(".help")?.scrollTop || 0; drawHelp(); if ($(".help")) $(".help").scrollTop = y; }
 }
 const deviceLang = () => { const l = (navigator.language || "en").slice(0, 2).toLowerCase(); return LANGS.some(x => x[0] === l) ? l : "en"; };
 
@@ -52,6 +57,8 @@ const prefs = Object.assign({ back: true, culture: true, never: [], theme: "purp
 const chatPref = id => Object.assign({ mode: "tr", auto: true, rate: 1, voice: "" }, ls.get("cp_" + id, {}));
 const setChatPref = (id, p) => ls.set("cp_" + id, { ...chatPref(id), ...p });
 const savePrefs = () => ls.set("prefs", prefs);
+// מהירות ההשמעה שנבחרה חלה על כל הודעה קולית שמתחילים לנגן
+document.addEventListener("play", e => { if (e.target.tagName === "AUDIO" && e.target.closest("#ms,.info")) e.target.playbackRate = prefs.speed || 1; }, true);
 
 /* ---------- שרת אמיתי (Supabase) ---------- */
 function RealBackend() {
@@ -87,7 +94,7 @@ function RealBackend() {
       }));
     },
     async updateChat(id, patch) { ok(await sb.from("chats").update(patch).eq("id", id)); },
-    async listMessages(chatId) { return ok(await sb.from("messages").select("*").eq("chat_id", chatId).order("created_at", { ascending: false }).limit(500)).reverse(); },
+    async listMessages(chatId, before) { let q = sb.from("messages").select("*").eq("chat_id", chatId); if (before) q = q.lt("created_at", before); return ok(await q.order("created_at", { ascending: false }).limit(PAGE)).reverse(); },
     async sendMessage(row) { return ok(await sb.from("messages").insert({ ...row, sender_id: uid }).select().single()); },
     async updateMessage(id, patch) { ok(await sb.from("messages").update(patch).eq("id", id)); },
     async markRead(chatId) { ok(await sb.from("chat_members").update({ last_read_at: new Date().toISOString() }).eq("chat_id", chatId).eq("user_id", uid)); },
@@ -203,7 +210,7 @@ function DemoBackend() {
       });
     },
     async updateChat(id, patch) { const c = db.chats.find(x => x.id === id); Object.assign(c, patch); save(); H?.chat(c); },
-    async listMessages(chatId) { return db.messages.filter(m => m.chat_id === chatId).map(m => ({ ...m })); },
+    async listMessages(chatId, before) { return db.messages.filter(m => m.chat_id === chatId && (!before || m.created_at < before)).sort((a, b) => a.created_at.localeCompare(b.created_at)).slice(-PAGE).map(m => ({ ...m })); },
     async sendMessage(row) { const m = { id: rid(), created_at: now(), meta: {}, translations: {}, ...row, sender_id: myId };
       db.messages.push(m); const c = db.chats.find(x => x.id === m.chat_id); c.last_message_at = m.created_at; save(); setTimeout(() => H?.msg({ ...m }, "INSERT")); autoReply(m.chat_id); return m; },
     async updateMessage(id, patch) { const m = db.messages.find(x => x.id === id); Object.assign(m, patch); save(); H?.msg({ ...m }, "UPDATE"); },
@@ -345,8 +352,9 @@ function msgText(m, c, lang = me.lang) {
 const previewText = (m, c) => { if (!m) return ""; if (m.meta?.deleted) return "🚫 " + T("msgDeleted"); if (m.meta?.call) return callLabel(m); const ic = { voice: "🎤 ", image: "📷 ", location: "📍 ", task: "✅ " }[m.kind] || "";
   return ic + (m.sender_id === me.id ? m.text : (msgText(m, c) ?? m.text)); };
 async function loadChats() { try { [chats, contacts] = await Promise.all([B.listChats(), B.listContacts().catch(() => contacts)]); } catch (e) { console.error(e); } }
+const PAGE = 500;
 async function openChat(id, highlight) {
-  const tk = st.openTk = (st.openTk || 0) + 1; await loadChats(); if (st.openTk !== tk) return; const c = chats.find(x => x.id === id); if (!c) return; await B.purge(id).catch(() => {}); const list = await B.listMessages(id); if (st.openTk !== tk) return;
+  const tk = st.openTk = (st.openTk || 0) + 1; const [, list] = await Promise.all([loadChats(), B.purge(id).catch(() => {}).then(() => B.listMessages(id))]); if (st.openTk !== tk) return; const c = chats.find(x => x.id === id); if (!c) return; st.more500 = list.length >= PAGE;
   cur = c; st.sumBan = (cur.unread || 0) >= 15 ? cur.unread : 0;
   msgs = list.filter(m => !cur.my_cleared || m.created_at > cur.my_cleared); st.open = null; st.reply = null; st.search = ""; st.highlight = highlight || null;
   B.joinTyping(id, u => { st.typing = u; renderHeaderSub(); clearTimeout(st.tt); st.tt = setTimeout(() => { st.typing = null; renderHeaderSub(); }, 3000); });
@@ -740,7 +748,7 @@ function bubble(m) {
     if (/\.(mp4|webm|mov|m4v|mkv|ogv)$/i.test(f.name || "")) body += `<video class="mvid" controls preload="metadata" playsinline src="${esc(safeUrl(m.media_url))}"></video><button class="retry" data-vsub="${esc(safeUrl(m.media_url))}" data-vname="${esc(f.name || "")}">🎬 ${esc(T("vsubBtn"))}</button>`;
     body += `<a class="filecard" href="${esc(safeUrl(m.media_url))}" target="_blank" rel="noopener" download="${esc(f.name || "file")}"><span class="fi">${fileIcon(f.name)}</span><span class="grow"><b>${f.name ? hl(f.name) : esc(T("file"))}</b><small>${fmtSize(f.size)}</small></span><span>⬇</span></a>`; }
   if (m.kind === "image") body += `<img src="${esc(safeUrl(m.media_url))}" loading="lazy" alt="" data-view="${esc(safeUrl(m.media_url))}">`;
-  if (m.kind === "voice") { body += `<audio controls preload="metadata" src="${esc(safeUrl(m.media_url))}"></audio>`;
+  if (m.kind === "voice") { body += `<div class="vrow"><audio controls preload="metadata" src="${esc(safeUrl(m.media_url))}"></audio><button class="spd" data-spd title="${esc(T("ttsRate"))}">×${prefs.speed || 1}</button></div>`;
     if (!m.text && m.meta?.tx === "pending") body += `<div class="mut" style="margin-top:4px"><span class="typingdots"><i></i><i></i><i></i></span> ${esc(T("transcribing"))}</div>`;
     if (!m.text && m.meta?.tx === "failed" && mine) body += `<button class="retry" data-retx="${m.id}">⚠️ ${esc(T("txFailed"))} · ${esc(T("retry"))}</button>`; }
   if (m.kind === "location") { const { lat, lng } = m.meta || {};
@@ -790,13 +798,21 @@ function renderMsgs(toBottom) {
     box.innerHTML = `<div class="emptychat"><div class="eico">${self ? "文" : "👋"}</div><h3>${esc(T(self ? "selfEmptyTitle" : "chatEmptyTitle"))}</h3><p>${esc(T(self ? "selfEmptySub" : "chatEmptySub"))}</p>
       <div class="exchips">${ex.map(x => `<button data-ex="${esc(x)}">${esc(x)}</button>`).join("")}</div></div>`;
     box.querySelectorAll("[data-ex]").forEach(b => b.onclick = ev => { ev.stopPropagation(); const t = $("#tx"); if (t) { t.value = b.dataset.ex; t.dispatchEvent(new Event("input")); t.focus(); } }); return; }
-  let lastDay = ""; box.innerHTML = list.map(m => { const d = new Date(m.created_at).toDateString(); let sep = "";
+  const older = st.more500 ? `<div style="text-align:center;padding:8px"><button class="pill dark" data-older>⬆ ${esc(T("olderMsgs"))}</button></div>` : "";
+  let lastDay = ""; box.innerHTML = older + list.map(m => { const d = new Date(m.created_at).toDateString(); let sep = "";
     if (d !== lastDay) { lastDay = d; const lab = fmtDay(m.created_at); if (lab) sep = `<div class="day">${esc(lab)}</div>`; } return sep + bubble(m); }).join("");
   const lm = list[list.length - 1]; if (!st.search && prefs.smartReplies !== false && lm && cur && lm.sender_id !== me.id && cur.kind !== "self" && lm.kind === "text" && !lm.meta?.call) showReplies(lm, box);
   if (st.highlight) { const he = $("#m-" + st.highlight); he?.scrollIntoView({ block: "center" }); he?.animate?.([{ transform: "scale(1)" }, { transform: "scale(1.05)" }, { transform: "scale(1)" }], { duration: 500 }); setTimeout(() => { st.highlight = null; }, 2500); }
   else if (toBottom || atBottom) box.scrollTop = box.scrollHeight;
 }
+async function loadOlder(b) {
+  const c = cur, box = $("#ms"); if (!msgs.length || b.disabled) return; b.disabled = true;
+  try { const l = await B.listMessages(c.id, msgs[0].created_at); if (cur !== c) return; st.more500 = l.length >= PAGE; const old = l.filter(m => (!c.my_cleared || m.created_at > c.my_cleared) && !msgs.some(x => x.id === m.id)); if (old.length < l.length) st.more500 = false;
+    const from = box.scrollHeight - box.scrollTop; msgs = [...old, ...msgs]; renderMsgs(); box.scrollTop = box.scrollHeight - from; } catch (e) { console.error(e); b.disabled = false; toast(T("netErr")); }
+}
 async function msgClick(e) {
+  const ob = e.target.closest("[data-older]"); if (ob) return loadOlder(ob);
+  const spd = e.target.closest("[data-spd]"); if (spd) { const R = [1, 1.5, 2, .75]; prefs.speed = R[(R.indexOf(prefs.speed || 1) + 1) % 4]; savePrefs(); document.querySelectorAll("[data-spd]").forEach(x => x.textContent = "×" + prefs.speed); document.querySelectorAll("#ms audio,.info audio").forEach(a => a.playbackRate = prefs.speed); return; }
   const rxe = e.target.closest("[data-rx]"); if (rxe) { const m = msgs.find(x => x.id === rxe.dataset.id); const em = rxe.dataset.rx;
     const r = { ...(m.reactions || {}) }; let l = rxList(r[me.id]); l = l.includes(em) ? l.filter(x => x !== em) : [...l, em].slice(-6); const nv = l.join(",");
     if (nv) r[me.id] = nv; else delete r[me.id]; m.reactions = r; st.open = null; renderMsgs();
@@ -1182,7 +1198,7 @@ function renderInfo() {
 async function syncNow() {
   if (!me || document.hidden || st.syncing || Date.now() - (st.syncAt || 0) < 4000) return; st.syncing = true; st.syncAt = Date.now();
   try { const c = cur; if (c && view === "chat") { const l = (await B.listMessages(c.id)).filter(m => !c.my_cleared || m.created_at > c.my_cleared);
-      if (cur === c) { const sig = a => a.map(m => m.id + (m.text || "") + JSON.stringify([m.translations, m.meta, m.reactions])).join(); if (sig(l) !== sig(msgs)) { msgs = l; renderMsgs(); } B.markRead(c.id).catch(() => {}); } }
+      if (cur === c) { if (l.length) l.unshift(...msgs.filter(m => m.created_at < l[0].created_at)); const sig = a => a.map(m => m.id + (m.text || "") + JSON.stringify([m.translations, m.meta, m.reactions])).join(); if (sig(l) !== sig(msgs)) { msgs = l; renderMsgs(); } B.markRead(c.id).catch(() => {}); } }
     else if (view === "home") { await loadChats(); if (view === "home" && !$("#ov") && document.activeElement?.id !== "hq") rerender(); }
   } catch (e) { console.error(e); } st.syncing = false;
 }
@@ -1275,7 +1291,8 @@ async function enablePush() {
   if (await subscribePush(false)) toast("🔔 " + T("pushOn"));
   rerender();
 }
-function renderHelp() { $("#app").innerHTML = topBar(T("help")) + `<div class="scroll help" style="padding:6px 16px 30px;background:var(--card)"><a class="btn alt" style="display:block;text-align:center;text-decoration:none;margin:10px 0" href="landing.html" target="_blank" rel="noopener">🌐 ${esc(T("landingLink"))}</a>${UI.helpHtml || S.en.helpHtml}</div>`; bindBack(); }
+function renderHelp() { translateHelp(); drawHelp(); }
+function drawHelp() { $("#app").innerHTML = topBar(T("help")) + `<div class="scroll help" style="padding:6px 16px 30px;background:var(--card)"><a class="btn alt" style="display:block;text-align:center;text-decoration:none;margin:10px 0" href="landing.html" target="_blank" rel="noopener">🌐 ${esc(T("landingLink"))}</a>${UI.helpHtml || S.en.helpHtml}</div>`; bindBack(); }
 
 function renderPhrases() {
   const ph = ls.get("phrases", []);
@@ -2222,10 +2239,10 @@ function drawLsegs() { const L = st.lect, box = $("#lsegs"); if (!L || !box) ret
 async function startLecture() {
   let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true } }); } catch { return toast(T("micError")); }
   const code = String(Math.floor(100000 + Math.random() * 900000));
-  const L = st.lect = { role: "host", code, stream, segs: [], listeners: new Map() };
+  const L = st.lect = { role: "host", code, stream, segs: [], listeners: new Map(), langs: new Map() };
   L.ch = B.callCh("lecture-" + code, d => {
-    if (d.t === "hi") { L.listeners.set(d.u, Date.now()); for (const [u, t] of L.listeners) if (Date.now() - t > 45000) L.listeners.delete(u); $("#lcn") && ($("#lcn").textContent = L.listeners.size);
-      if (d.first) L.ch.send({ t: "hist", to: d.u, segs: L.segs.filter(x => !x.pending).slice(-15).map(x => ({ id: x.id, text: x.text, lang: x.lang })) }); } });
+    if (d.t === "hi") { L.listeners.set(d.u, Date.now()); if (d.lang) L.langs.set(d.u, d.lang); for (const [u, t] of L.listeners) if (Date.now() - t > 45000) { L.listeners.delete(u); L.langs.delete(u); } $("#lcn") && ($("#lcn").textContent = L.listeners.size);
+      if (d.first) L.ch.send({ t: "hist", to: d.u, segs: L.segs.filter(x => !x.pending).slice(-15).map(x => ({ id: x.id, text: x.text, lang: x.lang, trs: x.trs })) }); } });
   let chain = Promise.resolve();
   L.vad = speechCapture(stream, { isPaused: () => L.paused, silence: 900, softMs: 8000, maxMs: 18000, onSeg: blob => {
     const id = rid(), before = chain; L.segs.push({ id, text: "…", pending: true }); drawLsegs();
@@ -2234,19 +2251,22 @@ async function startLecture() {
     const work = audioForAi(blob).then(a => hear({ ...a, targets: [], context: T("lectureCtx"), history: prev }, me.lang)); work.catch(() => {});
     chain = (async () => { await before; try { const r = await work, text = r.transcript, x = L.segs.find(s => s.id === id); if (!x) return;
       if (!text) { L.segs = L.segs.filter(s => s.id !== id); return drawLsegs(); }
-      Object.assign(x, { text, lang: me.lang, pending: false }); drawLsegs(); L.ch.send({ t: "seg", id, text, lang: me.lang });
+      Object.assign(x, { text, lang: me.lang, pending: false }); drawLsegs(); const to = [...new Set([...L.langs.values()].filter(l => l.slice(0, 2) !== me.lang.slice(0, 2)))]; L.ch.send({ t: "seg", id, text, lang: me.lang, once: to });
+      // תרגום אחד לכל שפה ונשלח לכולם, במקום שכל מאזין יתרגם לעצמו
+      if (to.length) aiTranslate({ text, src_hint: me.lang, targets: to, context: T("lectureCtx"), history: prev }).then(r => { x.trs = r.translations || {}; L.ch.send({ t: "tr", id, trs: x.trs }); }).catch(e => { console.error(e); L.ch.send({ t: "tr", id, trs: {} }); });
     } catch (e) { console.error(e); const x = L.segs.find(s => s.id === id); if (x) Object.assign(x, { text: "⚠️ " + T("txFailed"), pending: true }); drawLsegs(); } })(); } });
   renderLecture();
 }
 function joinLecture(code) {
-  leaveLecture(); const L = st.lect = { role: "listen", code, segs: [], tts: true, size: 24 }; const u = me.id || rid();
+  leaveLecture(); const L = st.lect = { role: "listen", code, segs: [], tts: true, size: 24, trs: {}, wait: {} }; const u = me.id || rid();
   const add = async s => { if (L.segs.some(x => x.id === s.id)) return; const x = { ...s, pending: true }; L.segs.push(x); drawLsegs();
-    let tr = s.text; if ((s.lang || "").slice(0, 2) !== me.lang.slice(0, 2)) { try { const r = await aiTranslate({ text: s.text, src_hint: s.lang, targets: [me.lang], context: T("lectureCtx") }); tr = r.translations?.[me.lang] || s.text; } catch {} }
+    let tr = s.text; if ((s.lang || "").slice(0, 2) !== me.lang.slice(0, 2)) { let got = s.trs?.[me.lang]; if (!got && s.once?.includes(me.lang)) got = L.trs[s.id] ? L.trs[s.id][me.lang] : (await new Promise(r => { L.wait[s.id] = r; setTimeout(r, 9000); }))?.[me.lang];
+      if (got) tr = got; else try { const r = await aiTranslate({ text: s.text, src_hint: s.lang, targets: [me.lang], context: T("lectureCtx") }); tr = r.translations?.[me.lang] || s.text; } catch {} }
     x.tr = tr; x.pending = false; drawLsegs(); if (L.tts && st.lect === L && !s.old) speak(tr, me.lang); };
   L.ch = B.callCh("lecture-" + code, d => { if (st.lect !== L) return;
-    if (d.t === "seg") add(d); else if (d.t === "hist" && d.to === u && !L.gotHist) { L.gotHist = true; d.segs.forEach(s => add({ ...s, old: true })); }
+    if (d.t === "seg") add(d); else if (d.t === "tr") { L.trs[d.id] = d.trs || {}; L.wait[d.id]?.(L.trs[d.id]); } else if (d.t === "hist" && d.to === u && !L.gotHist) { L.gotHist = true; d.segs.forEach(s => add({ ...s, old: true })); }
     else if (d.t === "end") { toast(T("lectureEnded"), 4000); } });
-  let first = true; const hi = () => { L.ch.send({ t: "hi", u, first }); first = false; }; setTimeout(hi, 800); L.hiT = setInterval(hi, 20000);
+  let first = true; const hi = () => { L.ch.send({ t: "hi", u, first, lang: me.lang }); first = false; }; setTimeout(hi, 800); L.hiT = setInterval(hi, 20000);
   if (view !== "lecture") nav("lecture"); else renderLecture();
 }
 // כמה הקטע דומה לקול אנושי (0 עד 1): בקול יש מחזוריות קבועה, ברעש, חבטה או רשרוש אין
