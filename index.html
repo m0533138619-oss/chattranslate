@@ -436,6 +436,12 @@ html.dark .ncard b,html.dark .ctime b{color:#cbb8ff}
 .callov.vid .callcaps{position:relative;z-index:1;margin:auto 0 6px;flex:0 1 auto;max-height:38vh;padding:0 12px}.callov.vid .grow{flex:1}
 .callov.vid .callopt,.callov.vid .callbtns{position:relative;z-index:1}.callov.vid .callopt{padding:4px 16px 8px}.callov.vid .callbtns{padding:10px 0 26px;background:linear-gradient(transparent,rgba(0,0,0,.6));gap:22px}
 .callov.vid .cb{width:60px;height:60px;font-size:24px}.callov.vid .cap.them{background:rgba(255,255,255,.92)}.callov.vid .cap.me{background:rgba(0,0,0,.45)}
+/* ---- תוספות ---- */
+.stk{width:112px;height:112px;display:block;margin:2px auto;background:#fff;border-radius:24px;padding:8px}.b .stk+.main{text-align:center}.stkg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.stkg button{border:1px solid var(--line);border-radius:18px;background:none;color:inherit;padding:8px 4px;font:inherit;font-size:13.5px;cursor:pointer}.stkg .stk{width:72px;height:72px}
+.poll{display:grid;gap:6px;min-width:210px}.poll button{display:flex;gap:10px;justify-content:space-between;align-items:center;min-height:42px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;font:inherit;color:#1e1b2e;cursor:pointer;text-align:start;background:linear-gradient(#ddd0ff,#ddd0ff) no-repeat right/var(--w) 100%,#fff}[dir=ltr] .poll button{background-position:left}.poll button[aria-pressed=true]{border-color:var(--brand);border-width:2px;font-weight:700}.poll i{font-style:normal}
+.livel{font-size:13px;margin-top:4px;opacity:.85}.livel.on{font-weight:700}.xpv{padding:8px 14px;background:var(--card);border-top:1px solid var(--line);font-size:15px;max-height:110px;overflow-y:auto}.xpv small{color:var(--mut)}
+.clog{display:grid;gap:10px;margin:10px 0;max-height:45vh;overflow-y:auto}.clog small,.clog i{display:block;color:var(--mut);font-size:13px;font-style:normal}.clog b{font-weight:500}
+#xlock{position:fixed;inset:0;z-index:990;background:var(--card,#fff);display:grid;place-items:center;padding:20px}#xlock form{width:min(320px,100%);display:grid;gap:12px;text-align:center;justify-items:center}#xlock h2{margin:0}#xlock p{margin:0;min-height:22px;color:#be123c}#xlock img{border-radius:18px}#xlock .btn{margin:0;width:100%}
 </style>
 </head>
 <body>
@@ -444,6 +450,7 @@ html.dark .ncard b,html.dark .ctime b{color:#cbb8ff}
 <script src="qrcode.js"></script>
 <script src="config.js"></script>
 <script src="i18n.js"></script><script src="langs-start.js"></script>
+<script src="extras.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

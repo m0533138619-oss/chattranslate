@@ -84,7 +84,7 @@ function RealBackend() {
       const mine = ok(await sb.from("chat_members").select("chat_id,last_read_at,pinned,cleared_at,chats(*)").eq("user_id", uid));
       const ids = mine.map(m => m.chat_id);
       if (!ids.length) return [];
-      const all = ok(await sb.from("chat_members").select("chat_id,user_id,last_read_at,profiles(id,name,lang,phone,email,avatar,last_seen,timezone)").in("chat_id", ids));
+      const all = ok(await sb.from("chat_members").select("chat_id,user_id,last_read_at,profiles(id,name,lang,phone,avatar,last_seen,timezone)").in("chat_id", ids));
       return Promise.all(mine.map(async m => {
         const last = ok(await sb.from("messages").select("*").eq("chat_id", m.chat_id).order("created_at", { ascending: false }).limit(1))[0] || null;
         const { count } = await sb.from("messages").select("id", { count: "exact", head: true })
@@ -103,6 +103,9 @@ function RealBackend() {
       ok(await sb.storage.from("media").upload(path, blob, { contentType: blob.type || undefined }));
       return sb.storage.from("media").getPublicUrl(path).data.publicUrl;
     },
+    // מוחק את הקובץ עצמו, רק אם הוא שלי ואין הודעה אחרת (למשל הודעה שהועברה) שמשתמשת בו
+    async removeMedia(url) { try { const path = decodeURIComponent(String(url).split("/media/")[1] || "").split("?")[0]; if (!path.startsWith(uid + "/")) return;
+      const { count, error } = await sb.from("messages").select("id", { count: "exact", head: true }).eq("media_url", url); if (error || count) return; ok(await sb.storage.from("media").remove([path])); } catch (e) { console.warn("removeMedia", e); } },
     subscribe(h) {
       sb.channel("db-" + uid)
         .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, p => h.msg(p.new, "INSERT"))
@@ -677,7 +680,7 @@ function renderChat() {
     ${c.kind === "direct" ? `<button class="ib" id="cvid" title="${esc(T("videoCall"))}">🎥</button><button class="ib" id="ccall" title="${esc(T("voiceCall"))}">📞</button>` : c.kind === "group" ? `<button class="ib" id="gcall" title="${esc(T("groupCall"))}" aria-label="${esc(T("groupCall"))}">📞</button>` : ""}<button class="ib" id="cm">${ICON.menu}</button></div>
     ${st.searchOpen ? `<div class="searchbar"><input class="in" id="cq" placeholder="${esc(T("searchIn"))}" value="${esc(st.search)}"><button class="ib" id="cqx" style="color:var(--mut)">✕</button></div>` : ""}
     <div id="pin"></div><div id="sban"></div><div class="msgs" id="ms"></div>
-    <div id="rbar"></div><div class="comp"><button class="ib" id="att">${ICON.clip}</button>
+    <div id="xpvb" class="xpv" hidden></div><div id="rbar"></div><div class="comp"><button class="ib" id="att">${ICON.clip}</button>
       <div class="box"><button class="ib emo" id="emb">😊</button><button class="ib emo" id="mag" title="${esc(T("improve"))}">✨</button><textarea id="tx" rows="1" placeholder="${esc(T("typeMsg"))}"></textarea></div>
       <button class="ib dct" id="dct" title="${esc(T("dictate"))}">${ICON.dict}</button><button class="send" id="sd">${ICON.mic}</button></div>
     <input type="file" id="fimg" accept="image/*" multiple hidden><input type="file" id="fcam" accept="image/*" capture="environment" hidden><input type="file" id="ffile" multiple hidden>`;
@@ -690,7 +693,7 @@ function renderChat() {
   const tx = $("#tx"), sd = $("#sd");
   tx.value = st.draft?.[c.id] || "";
   tx.oninput = () => { (st.draft ||= {})[c.id] = tx.value; tx.style.height = "auto"; tx.style.height = Math.min(tx.scrollHeight, 120) + "px";
-    sd.innerHTML = tx.value.trim() ? ICON.send : ICON.mic;
+    sd.innerHTML = tx.value.trim() ? ICON.send : ICON.mic; xPreview(tx.value);
     if (!self && Date.now() - (st.lastTyping || 0) > 2000) { st.lastTyping = Date.now(); B.sendTyping(c.id); } };
   tx.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && matchMedia("(pointer:fine)").matches) { e.preventDefault(); doSend(); } };
   sd.onclick = () => { if (DICT.R || DICT.sr) return toggleDictation(); if (tx.value.trim()) return doSend(); if (st.rec) return stopRec(true); startRec(); };
@@ -752,11 +755,14 @@ function bubble(m) {
     if (!m.text && m.meta?.tx === "pending") body += `<div class="mut" style="margin-top:4px"><span class="typingdots"><i></i><i></i><i></i></span> ${esc(T("transcribing"))}</div>`;
     if (!m.text && m.meta?.tx === "failed" && mine) body += `<button class="retry" data-retx="${m.id}">⚠️ ${esc(T("txFailed"))} · ${esc(T("retry"))}</button>`; }
   if (m.kind === "location") { const { lat, lng } = m.meta || {};
-    body += `<a href="https://www.google.com/maps?q=${+lat || 0},${+lng || 0}" target="_blank" rel="noopener">📍 ${esc(T("openMap"))}</a><div class="orig" style="border:0">${(+lat).toFixed(5)}, ${(+lng).toFixed(5)}</div>`; }
+    body += `<a href="https://www.google.com/maps?q=${+lat || 0},${+lng || 0}" target="_blank" rel="noopener">📍 ${esc(T("openMap"))}</a><div class="orig" style="border:0">${(+lat).toFixed(5)}, ${(+lng).toFixed(5)}</div>${liveHtml(m)}`; }
   if (m.kind === "task") { const d = m.meta?.done;
     body += `<div class="task"><div class="box ${d ? "on" : ""}" data-task="${m.id}">${d ? "✓" : ""}</div><div class="main" dir="auto">${main == null ? pending : hl(main)}
       <div class="orig" style="border:0;margin:0">${d ? esc(T("doneBy", { name: d })) : esc(T("notDone"))}</div></div></div>`; }
+  else if (isPoll(m)) body += pollHtml(m, main);
+  else if (isStk(m)) body += `${stkSvg(m.meta.stk)}<div class="main" dir="auto"><b>${esc(main || m.text)}</b></div>`;
   else if (m.text) body += `<div class="main" dir="auto">${main == null ? pending : hl(main)}</div>`;
+  body += altHtml(m, c, main);
   if (showOrig && m.text) body += `<div class="orig" dir="auto">${self ? "" : esc(T("original")) + " · "}${hl(m.text)}</div>`;
   const corr = m.meta?.corr; if (corr && m.text) body += `<div class="corr"><div class="ch">✏️ ${esc(T("correctedBy", { name: corr.by || "" }))}</div><s>${esc(m.text)}</s>${corr.text && corr.text !== m.text ? `<ins>${esc(corr.text)}</ins>` : ""}${corr.note ? `<small>💬 ${esc(corr.note)}</small>` : ""}</div>`;
   if (st.tl[m.id]) body += `<div class="simple" dir="auto">🗣️ ${esc(st.tl[m.id])}</div>`;
@@ -766,7 +772,7 @@ function bubble(m) {
   const ocr = m.meta?.ocr?.[me.lang]; if (ocr) body += `<div class="simple" dir="auto">🔤 ${esc(ocr)}</div>`;
   if (st.simple[m.id]) body += `<div class="simple" dir="auto">💡 ${esc(st.simple[m.id])}</div>`;
   if (st.open === m.id) {
-    body += `<div class="rxpick">${["👍", "❤️", "😂", "😮", "😢", "🙏"].map(e => `<button data-rx="${e}" data-id="${m.id}">${e}</button>`).join("")}</div>`;
+    if (!isPoll(m)) body += `<div class="rxpick">${["👍", "❤️", "😂", "😮", "😢", "🙏"].map(e => `<button data-rx="${e}" data-id="${m.id}">${e}</button>`).join("")}</div>`;
     const a = [["reply", "↩ " + T("reply")], ["fwd", "➡️ " + T("forward")], ["share", "📤 " + T("share")]];
     if (!mine && !self && m.text) a.push(["orig", st.showOrig.has(m.id) ? T("hideOriginal") : T("showOriginal")], ["simple", T("notUnderstood")], ["fix", "🛠️ " + T("wrongTr")], ["corr", "📝 " + T("correct")], ["translit", "🗣️ " + T("pronounce")]);
     if (m.text) a.push(["word", "🔍 " + T("wordLookup")]);
@@ -775,7 +781,7 @@ function bubble(m) {
     if (m.kind === "image" && !ocr) a.push(["ocr", T("trImage")]);
     if (m.text) a.push(["star", "⭐ " + T("star")]);
     if (!self) a.push(["pin", "📌 " + (c.pinned_message_id === m.id ? T("unpin") : T("pin"))]);
-    if (mine && m.text && (m.kind === "text" || m.kind === "task") && !m.meta?.call) a.push(["edit", "✏️ " + T("editMsg")]);
+    if (mine && m.text && (m.kind === "text" || m.kind === "task") && !m.meta?.call && !isPoll(m) && !isStk(m)) a.push(["edit", "✏️ " + T("editMsg")]);
     if (mine && !m.meta?.call) a.push(["unsend", "🗑️ " + T("deleteAll")]);
     a.push(["copy", T("copy")]);
     const PI = { reply: "↩️", copy: "📋", listen: "🔊", orig: "🌐", fwd: "➡️", share: "📤" }, prim = [];
@@ -785,7 +791,7 @@ function bubble(m) {
       ${a.length ? `<button data-act="more" data-id="${m.id}" class="${st.more === m.id ? "on" : ""}"><span>⋯</span>${esc(T("more"))}</button>` : ""}</div>`;
     if (st.more === m.id && a.length) body += `<div class="acts">${a.map(([k, l]) => `<button data-act="${k}" data-id="${m.id}">${esc(l)}</button>`).join("")}</div>`;
   }
-  const rx = Object.entries(m.reactions || {}); if (rx.length) { const cnt = {}; rx.forEach(([, e]) => rxList(e).forEach(x => cnt[x] = (cnt[x] || 0) + 1)); const myRx = rxList((m.reactions || {})[me.id]);
+  const rx = Object.entries(m.reactions || {}); if (rx.length && !isPoll(m)) { const cnt = {}; rx.forEach(([, e]) => rxList(e).forEach(x => cnt[x] = (cnt[x] || 0) + 1)); const myRx = rxList((m.reactions || {})[me.id]);
     body += `<div class="rxs">${Object.entries(cnt).map(([e, n]) => `<span class="${myRx.includes(e) ? "mine" : ""}" data-rx="${esc(e)}" data-id="${m.id}">${esc(e)}${n > 1 ? " " + n : ""}</span>`).join("")}</div>`; }
   const ticks = mine && !self ? `<span class="ticks ${isRead(m) ? "read" : ""}">${isRead(m) ? "✓✓" : "✓"}</span>` : "";
   return `<div class="b ${mine ? "me" : "them"} ${st.highlight === m.id ? "hl" : ""}" data-mid="${m.id}" id="m-${m.id}">${who}${body}<div class="meta">${!mine && !self && m.text && m.src_lang && m.src_lang !== me.lang && main && main !== m.text ? `<button class="trtag" data-act="orig" data-id="${m.id}" title="${esc(T("showOriginal"))}">🌐 ${esc(T("fromLang", { lang: langName(m.src_lang) }))}</button>` : ""}${(main || m.text) ? `<button class="cpy" data-act="copy" data-id="${m.id}" title="${esc(T("copy"))}" aria-label="${esc(T("copy"))}">📋</button>` : ""}${m.meta?.sched ? "⏰ " : ""}${m.meta?.edited ? `<span class="edtag">${esc(T("edited"))}</span> ` : ""}${fmtTime(m.created_at)} ${ticks}</div></div>`;
@@ -810,7 +816,7 @@ async function loadOlder(b) {
   try { const l = await B.listMessages(c.id, msgs[0].created_at); if (cur !== c) return; st.more500 = l.length >= PAGE; const old = l.filter(m => (!c.my_cleared || m.created_at > c.my_cleared) && !msgs.some(x => x.id === m.id)); if (old.length < l.length) st.more500 = false;
     const from = box.scrollHeight - box.scrollTop; msgs = [...old, ...msgs]; renderMsgs(); box.scrollTop = box.scrollHeight - from; } catch (e) { console.error(e); b.disabled = false; toast(T("netErr")); }
 }
-async function msgClick(e) {
+async function msgClick(e) { if (xClick(e)) return;
   const ob = e.target.closest("[data-older]"); if (ob) return loadOlder(ob);
   const spd = e.target.closest("[data-spd]"); if (spd) { const R = [1, 1.5, 2, .75]; prefs.speed = R[(R.indexOf(prefs.speed || 1) + 1) % 4]; savePrefs(); document.querySelectorAll("[data-spd]").forEach(x => x.textContent = "×" + prefs.speed); document.querySelectorAll("#ms audio,.info audio").forEach(a => a.playbackRate = prefs.speed); return; }
   const rxe = e.target.closest("[data-rx]"); if (rxe) { const m = msgs.find(x => x.id === rxe.dataset.id); const em = rxe.dataset.rx;
@@ -847,7 +853,7 @@ async function msgClick(e) {
       sheet(`<h2>${esc(T("deleteAllQ"))}</h2><p class="mut" style="margin:0 0 14px">${esc(T("deleteAllSub"))}</p><button class="btn" id="dla" style="background:#dc2626;color:#fff">🗑️ ${esc(T("deleteAll"))}</button><button class="btn alt" id="dlx">${esc(T("cancel"))}</button>`, o => {
         $("#dlx", o).onclick = closeSheet;
         $("#dla", o).onclick = async () => { closeSheet(); const old = { ...m }; m.meta = { ...(m.meta || {}), deleted: true }; m.text = ""; m.translations = {}; renderMsgs();
-          try { await B.updateMessage(m.id, { text: "", translations: {}, media_url: null, meta: { ...(old.meta || {}), deleted: true } }); if (cur.pinned_message_id === m.id) pinMsg(null); }
+          try { await B.updateMessage(m.id, { text: "", translations: {}, media_url: null, meta: { ...(old.meta || {}), deleted: true } }); if (old.media_url) B.removeMedia?.(old.media_url); if (cur.pinned_message_id === m.id) pinMsg(null); }
           catch (x) { console.error(x); Object.assign(m, old); renderMsgs(); toast(T("error")); } }; }); return; }
     if (k === "edit") { st.open = null; st.more = null; renderMsgs(); editSheet(m); return; }
     if (k === "fix") fixSheet(m, txt);
@@ -897,8 +903,8 @@ function chatMenu() {
     ${cur.kind !== "self" ? `<button data-k="set"><span class="e">⚙️</span>${esc(T("chatSettings"))}</button>` : ""}
     <button data-k="f2f"><span class="e">🗣️</span>${esc(T("faceToFace"))}</button>
     ${cur.kind !== "self" ? `<button data-k="trd"><span class="e">🌐</span>${esc(T("trDisplay"))}</button>` : ""}
-    <button data-k="exp"><span class="e">📤</span>${esc(T("exportChat"))}</button></div>`, o => o.onclick = e => {
-    const b = e.target.closest("[data-k]"); if (!b) return; closeSheet(); const k = b.dataset.k; if (k === "trd") trDisplaySheet(); if (k === "exp") exportChat();
+    ${xMenuHtml()}<button data-k="exp"><span class="e">📤</span>${esc(T("exportChat"))}</button></div>`, o => o.onclick = e => {
+    const b = e.target.closest("[data-k]"); if (!b) return; closeSheet(); const k = b.dataset.k; if (k === "trd") trDisplaySheet(); if (k === "exp") exportChat(); if (k === "xal") langMore(); if (k === "xlog") callLogSheet(cur.id);
     if (k === "sum") showSummary(); if (k === "mm") showMindmap(); if (k === "find") { st.searchOpen = true; renderChat(); } if (k === "set") chatSettings(); if (k === "f2f") nav("f2f"); });
 }
 async function showSummary() {
@@ -931,9 +937,9 @@ function attachSheet() {
     <button data-k="dict"><span class="e">🎙️</span>${esc(T("dictate"))}</button>
     ${cur.kind !== "self" ? `<button data-k="sched"><span class="e">⏰</span>${esc(T("schedule"))}</button>` : ""}
     <button data-k="loc"><span class="e">📍</span>${esc(T("location"))}</button>
-    ${cur.kind !== "self" ? `<button data-k="task"><span class="e">✅</span>${esc(T("task"))}</button>` : ""}</div>`, o => o.onclick = e => {
+    ${cur.kind !== "self" ? `<button data-k="task"><span class="e">✅</span>${esc(T("task"))}</button>` : ""}${xAttachHtml()}</div>`, o => o.onclick = e => {
     const b = e.target.closest("[data-k]"); if (!b) return; closeSheet(); const k = b.dataset.k;
-    if (k === "file") $("#ffile").click(); if (k === "img") $("#fimg").click(); if (k === "cam") $("#fcam").click(); if (k === "loc") sendLocation(); if (k === "task") taskSheet(); if (k === "dict") startDictation(); if (k === "sched") schedSheet(); });
+    if (k === "file") $("#ffile").click(); if (k === "img") $("#fimg").click(); if (k === "cam") $("#fcam").click(); if (k === "loc") sendLocation(); if (k === "task") taskSheet(); if (k === "dict") startDictation(); if (k === "sched") schedSheet(); xAttach[k]?.(); });
 }
 function taskSheet() {
   sheet(`<h2>✅ ${esc(T("task"))}</h2><textarea class="in" id="tk" placeholder="${esc(T("taskPh"))}"></textarea><button class="btn" id="tks">${esc(T("send"))}</button>`, () => {
@@ -965,7 +971,8 @@ async function doSend(text, kind = "text") {
   const c = cur; st.busy = true; const sd = $("#sd"); if (kind === "text") { sd.innerHTML = `<span class="morph"></span>`; tx.value = ""; tx.style.height = "auto"; delete (st.draft ||= {})[c.id]; }
   const putBack = () => { if (kind !== "text") return; const t = cur === c && $("#tx"); if (t && !t.value.trim()) { t.value = text; t.dispatchEvent(new Event("input")); } else if (!t) (st.draft ||= {})[c.id] = text; };
   let r = { src_lang: me.lang, translations: {} };
-  try { r = await translateOut(text, c); } catch (e) { console.error(e); }
+  if ($("#xpvb")) $("#xpvb").hidden = true;
+  try { r = await (xCached(text, c) || translateOut(text, c)); } catch (e) { console.error(e); }
   if (r.warning) {
     st.busy = false; sd.innerHTML = ICON.send;
     sheet(`<h2>⚠️ ${esc(T("warnTitle"))}</h2><div class="warnbox">${esc(r.warning)}</div>
@@ -1247,6 +1254,8 @@ function renderSettings() {
     </div><div class="scard"><h4>📱 ${esc(T("secApp"))}</h4>
     <div class="chk"><span class="grow">🔔 ${esc(T("notify"))}<br><small style="color:var(--mut)">${esc(!pushSupported() ? T("pushUnsupported") : Notification.permission === "granted" ? T("pushOn") : Notification.permission === "denied" ? T("pushDenied") : T("pushSub"))}</small></span><button class="btn alt" style="width:auto;margin:0" id="nt">${esc(window.Notification?.permission === "granted" ? T("pushTest") : T("enable"))}</button></div>
     ${installEvt ? `<div class="chk"><span class="grow">📲 ${esc(T("install"))}<br><small style="color:var(--mut)">${esc(T("installSub"))}</small></span><button class="btn alt" style="width:auto;margin:0" id="ins">${esc(T("install"))}</button></div>` : ""}
+    <button class="btn alt" id="xlk">🔒 ${esc(T("xLock"))}</button>
+    <a class="btn alt" href="privacy.html" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">${esc(T("xPriv"))}</a>
     <button class="btn alt" id="hp">❓ ${esc(T("help"))}</button>
     <button class="btn alt" id="lo" style="color:#c62828">${esc(T("logout"))}</button></div>
     <p class="s" style="text-align:center;margin-top:16px">${esc(me.email || "")}</p><div style="height:90px"></div></div>${bottomNav("settings")}`;
@@ -1267,7 +1276,7 @@ function renderSettings() {
   $("#pdk").onchange = e => { prefs.dark = e.target.checked; savePrefs(); applyTheme(); };
   $("#nt").onclick = enablePush;
   $("#ins") && ($("#ins").onclick = async () => { installEvt.prompt(); installEvt = null; });
-  $("#hp").onclick = () => nav("help");
+  $("#hp").onclick = () => nav("help"); $("#xlk").onclick = lockSheet;
   $("#lo").onclick = async () => { await B.signOut(); location.reload(); };
 }
 const pushSupported = () => "Notification" in window && "serviceWorker" in navigator && "PushManager" in window;
@@ -1914,6 +1923,7 @@ function endCall(notify, silent, stOverride) {
   if (k.msg) saveCallMsg(k);
   if (k.caps.length && k.chatId) ls.set("calllog_" + k.chatId, k.caps.slice(-200));
   window.speechSynthesis?.cancel?.(); $("#callov")?.remove(); if (!silent && k.t0) toast("📞 " + fmtDur((Date.now() - k.t0) / 1000));
+  xAfterCall(k);
 }
 // זיהוי דיבור בצד שלי → קטע קול → תמלול ותרגום → שליחה לצד השני ככתובית
 function startVad(k) {
@@ -2209,7 +2219,7 @@ function renderLecture() {
   if (!L) {
     $("#app").innerHTML = topBar(T("lecture")) + `<div class="scroll" style="padding:12px 14px"><p class="s" style="color:var(--mut)">${esc(T("lectureSub"))}</p>
       <button class="btn grad" id="lcs">🎤 ${esc(T("lectureStart"))}</button>
-      <h3 style="margin:18px 0 4px">${esc(T("lectureJoin"))}</h3><div style="display:flex;gap:6px"><input class="in" id="lcc" inputmode="numeric" maxlength="6" placeholder="123456"><button class="btn" style="width:auto;margin:0" id="lcj">${esc(T("join"))}</button></div></div>`;
+      <h3 style="margin:18px 0 4px">${esc(T("lectureJoin"))}</h3><div style="display:flex;gap:6px"><input class="in" id="lcc" inputmode="numeric" maxlength="9" placeholder="123456789"><button class="btn" style="width:auto;margin:0" id="lcj">${esc(T("join"))}</button></div></div>`;
     bindBack(); $("#lcs").onclick = startLecture; $("#lcj").onclick = () => { const v = $("#lcc").value.trim(); if (v.length >= 4) joinLecture(v); else need("#lcc", T("lectureCode")); };
     return;
   }
@@ -2238,7 +2248,7 @@ function drawLsegs() { const L = st.lect, box = $("#lsegs"); if (!L || !box) ret
   box.scrollTop = box.scrollHeight; }
 async function startLecture() {
   let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true } }); } catch { return toast(T("micError")); }
-  const code = String(Math.floor(100000 + Math.random() * 900000));
+  const code = String(1e8 + crypto.getRandomValues(new Uint32Array(1))[0] % 9e8);
   const L = st.lect = { role: "host", code, stream, segs: [], listeners: new Map(), langs: new Map() };
   L.ch = B.callCh("lecture-" + code, d => {
     if (d.t === "hi") { L.listeners.set(d.u, Date.now()); if (d.lang) L.langs.set(d.u, d.lang); for (const [u, t] of L.listeners) if (Date.now() - t > 45000) { L.listeners.delete(u); L.langs.delete(u); } $("#lcn") && ($("#lcn").textContent = L.listeners.size);
@@ -2367,7 +2377,7 @@ function showReplies(m, box) {
   const q = new URLSearchParams(location.search); if (q.get("add")) ls.set("pending_add", q.get("add")); if (q.get("lecture")) ls.set("pending_lecture", q.get("lecture"));
   if (/type=recovery/.test(location.hash)) ls.set("pw_recovery", true);
   await setUiLang(ls.get("ui_pick", null) || deviceLang());
-  applyTheme(); applyLogo(); B.getSettings().then(st0 => { if ((st0.logo || null) !== APP_LOGO) { APP_LOGO = st0.logo || null; ls.set("app_logo", APP_LOGO); applyLogo();
+  applyTheme(); applyLogo(); lockShow(); B.getSettings().then(st0 => { if ((st0.logo || null) !== APP_LOGO) { APP_LOGO = st0.logo || null; ls.set("app_logo", APP_LOGO); applyLogo();
     document.querySelectorAll(".logo,.logo2 img").forEach(i => i.src = logoSrc()); } }).catch(() => {});
   $("#app").innerHTML = `<div class="center"><div style="text-align:center"><span class="spin"></span></div></div>`;
   try { const u = await B.user(); if (!u) return renderLogin(); await afterLogin(u.email); }
