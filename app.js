@@ -18,7 +18,7 @@ const rid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + 
 let UI = S.en, uiLang = "en";
 function T(k, v) { let s = (UI && UI[k]) ?? S.en[k] ?? k; if (v) for (const x in v) s = String(s).replaceAll("{" + x + "}", v[x]); return s; }
 async function setUiLang(lang) {
-  uiLang = lang;
+  uiLang = lang; if (me) ls.set("ui_pick", lang); // גם כשהטעינה נכשלת, ההודעה תופיע בשפה שלו
   document.documentElement.lang = lang;
   document.documentElement.dir = RTL.includes(lang) ? "rtl" : "ltr";
   if (S[lang]) { UI = S[lang]; return; }
